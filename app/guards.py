@@ -9,15 +9,19 @@ from .config import ALLERGENS, HIGH_VALUE_THRESHOLD
 
 ALLERGEN_ALIASES: dict[str, str] = {
     "peanut": "peanut", "peanuts": "peanut", "groundnut": "peanut",
+    "moongphali": "peanut", "moong phali": "peanut", "mung phali": "peanut",
     "shellfish": "shellfish", "prawn": "shellfish", "prawns": "shellfish",
     "shrimp": "shellfish", "crab": "shellfish", "seafood": "shellfish",
+    "jhinga": "shellfish", "jhingsa": "shellfish",
     "dairy": "dairy", "milk": "dairy", "cheese": "dairy", "paneer": "dairy",
+    "doodh": "dairy",
     "curd": "dairy", "ghee": "dairy", "butter": "dairy", "yogurt": "dairy",
     "gluten": "gluten", "wheat": "gluten", "bread": "gluten", "roti": "gluten",
-    "soy": "soy", "soya": "soy", "tofu": "soy",
-    "egg": "egg", "eggs": "egg",
+    "soy": "soy", "soya": "soy", "tofu": "soy", "soyabean": "soy",
+    "egg": "egg", "eggs": "egg", "anda": "egg", "ando": "egg",
     "tree_nut": "tree_nut", "tree nut": "tree_nut", "cashew": "tree_nut",
     "almond": "tree_nut", "nuts": "tree_nut", "walnut": "tree_nut",
+    "kaju": "tree_nut", "badam": "tree_nut",
 }
 
 

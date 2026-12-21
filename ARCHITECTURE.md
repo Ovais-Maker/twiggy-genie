@@ -73,7 +73,8 @@ The dataset contains instruction-like text in some restaurant descriptions. At s
 - explicit confirmation word with a live `CF_id` in the session → `place_order`;
 - “make it two”/“swap”/“less spicy” → cart edits then a fresh preview;
 - ₹2,000+ or explicit safety conflict → ask again or offer a safe alternative;
-- “my usual” → rebuild the last order through `list_orders` → `clear_cart` → guarded `add_to_cart` calls → fresh preview, and a vague request after a past order offers the remembered venue as the clarifying question.
+- “my usual” / “roz wala” → rebuild the last order through `list_orders` → `clear_cart` → guarded `add_to_cart` calls → fresh preview, and a vague request after a past order offers the remembered venue as the clarifying question.
+- Hinglish phrases are normalised before intent parsing (`_normalize_hinglish`); allergen aliases are canonicalised in `guards.py`. The browser uses the Web Speech API for voice in/out — no server-side speech dependency.
 
 SSE events stream tool calls/results and tokens so the UI's trace is a faithful view of what the agent did.
 

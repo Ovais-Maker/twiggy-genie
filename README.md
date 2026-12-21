@@ -125,19 +125,19 @@ The script creates a fresh eval user per intent, chats through `/api/genie/chat`
 | Task success | **40/40 (100%)** |
 | Constraint violations | **0** |
 | Avg tool calls / turn | 5.03 |
-| Avg / p95 latency (local) | 39.5 ms / 62.9 ms |
+| Avg / p95 latency (local) | 34.6 ms / 56.3 ms |
 | Cost | $0 (deterministic planner, no LLM key) |
-| Wall clock | 1.8 s |
+| Wall clock | 1.6 s |
 
 These are local-loopback numbers with the deterministic planner, not hosted-service latency. No LLM key was available in the build environment; the optional LLM planner path is implemented but not included in these metrics.
 
 Unit/integration tests:
 
 ```bash
-python -m pytest -q     # 24 passed
+python -m pytest -q     # 26 passed
 ```
 
-They cover auth isolation, the eval-token contract, diet/allergen/closed/budget guards, ETA, confirmation invalidation, lifecycle/cancel, injection sanitization, MCP tool schemas, preference memory and SSE tool tracing.
+They cover auth isolation, the eval-token contract, diet/allergen/closed/budget guards, ETA, confirmation invalidation, lifecycle/cancel, injection sanitization, MCP tool schemas, preference memory, Hinglish ordering and SSE tool tracing.
 
 ## Optional LLM planner
 
@@ -177,9 +177,14 @@ ARCHITECTURE.md
 - **How does the agent decide to ask vs act?** The planner returns an `action`: `clarify` when there is no actionable food detail, `order` for a concrete request (but this only builds a preview), `confirm` for an explicit “yes”, `edit` for follow-ups; hard rules force clarification above ₹2,000 or on a safety conflict. See `app/agent.py` and `app/guards.py`.
 - **One eval failure that was fixed:** intent 15 (“chicken biryani for two” in Delhi) failed because `search_restaurants` was filtered by cuisine `Biryani` in a city where the dataset has no Biryani restaurants. Fix: search the whole city with the same safety/price filters and match dish names via `EXISTS … dishes`, then choose the closest safe option. Earlier failures also exposed a FastMCP result-shape mismatch (`(content, structured)` tuple from `_tool_manager.call_tool`) and a false-positive eval that checked orders *after* the confirmation turn; both were corrected.
 
+## Bonus features
+
+- **Hinglish:** common phrases are normalised to planner cues in `app/agent.py` (`_normalize_hinglish`), e.g. “paneer biryani do logon ke liye, bina moongphali”, “300 se kam”, “30 min me”, “kuch achha chahiye”, “haan kar do”. Hinglish allergen aliases (`moongphali`, `jhinga`, `doodh`, `kaju`, `badam`, `anda`) are also in the code-level guardrails.
+- **Voice:** the web UI has a 🎤 button (Web Speech API, `en-IN`) and a 🔊 toggle that reads streamed replies aloud. Chrome/Edge support required; the HTTP API is unchanged.
+
 ## Limitations
 
-- Deterministic planner covers the supplied intents; free-form Hinglish/voice/group orders are not separately modelled (bonus items not claimed).
+- Deterministic planner covers the supplied intents; group orders are not modelled.
 - SQLite + in-process agent sessions are suitable for one instance; scale-out needs shared state.
 - Order status is simulated on a clock (10/25/45/70 s), not a real delivery integration.
 - Live tracking SSE polls every 2 s for at most 3 minutes.

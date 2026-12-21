@@ -5,6 +5,7 @@ const state = {
   messages: [],
   cart: null,
   orderSource: null,
+  speak: false,
 };
 
 localStorage.setItem('twiggy_session', state.sessionId);
@@ -106,7 +107,12 @@ async function sendMessage(text) {
           if (el) { el.classList.add(event.ok ? 'ok' : 'err'); el.title = event.summary || ''; el.innerHTML += `<span> → ${escapeHtml(event.summary || '')}</span>`; }
         } else if (event.type === 'cart') renderCart(event.cart);
         else if (event.type === 'order') { renderOrder(event.order); startOrderStream(); }
-        else if (event.type === 'done') done = event;
+        else if (event.type === 'done') {
+          done = event;
+          if (state.speak && 'speechSynthesis' in window) {
+            window.speechSynthesis.speak(new SpeechSynthesisUtterance(event.answer));
+          }
+        }
       }
     }
     if (!assistant.textContent) assistant.textContent = done?.answer || 'Done.';
@@ -139,6 +145,31 @@ $('chatForm').addEventListener('submit', e => {
   sendMessage(text);
 });
 document.querySelectorAll('.chip').forEach(chip => chip.addEventListener('click', () => sendMessage(chip.textContent)));
+
+// Bonus: voice input (Web Speech API) and spoken replies.
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition = null;
+if (SpeechRecognition) {
+  recognition = new SpeechRecognition();
+  recognition.lang = 'en-IN';
+  recognition.interimResults = false;
+  recognition.continuous = false;
+  recognition.onresult = (e) => {
+    const text = e.results[0][0].transcript;
+    $('messageInput').value = text;
+    sendMessage(text);
+  };
+  recognition.onerror = (e) => addMessage('assistant', `Mic error: ${e.error}`);
+}
+$('micBtn').addEventListener('click', () => {
+  if (!recognition) { addMessage('assistant', 'Voice input needs Chrome or Edge.'); return; }
+  recognition.start();
+});
+$('speakBtn').addEventListener('click', () => {
+  state.speak = !state.speak;
+  $('speakBtn').classList.toggle('live', state.speak);
+  if (!state.speak && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+});
 $('newChatBtn').addEventListener('click', () => {
   state.sessionId = 's_' + Math.random().toString(36).slice(2);
   localStorage.setItem('twiggy_session', state.sessionId);

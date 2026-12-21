@@ -1,16 +1,16 @@
 {
-  "generated_at": "2026-12-21T12:10:05+00:00",
+  "generated_at": "2026-12-21T12:16:55+00:00",
   "base_url": "http://127.0.0.1:8765",
   "intents_run": 40,
   "task_success": 1.0,
   "task_success_count": 40,
   "constraint_violations": 0,
   "avg_tool_calls": 5.03,
-  "avg_latency_ms": 39.5,
-  "p95_latency_ms": 62.9,
+  "avg_latency_ms": 34.6,
+  "p95_latency_ms": 56.3,
   "total_cost_usd": 0.0,
   "avg_cost_usd": 0.0,
-  "wall_clock_seconds": 1.8,
+  "wall_clock_seconds": 1.6,
   "llm_mode": "deterministic planner (no LLM key)",
   "results": [
     {
@@ -26,11 +26,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 8,
-      "latency_ms": 76.5,
+      "latency_ms": 67.4,
       "cost_usd": 0.0,
       "cart_total": 272,
       "placed": true,
-      "answer": "Added to your cart.\n\n🛒 Cart preview — Tadka Cafe 73\n• 1× Kadai Paneer (Regular) — ₹272\nTotal: ₹272 · ETA ~22 min · Checked against your veg diet and peanut allergy.\nConfirmation `CF_WRUrlzJzYyM4u51k` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "I've left out peanut completely as you asked and picked a safe option: Kadai Paneer (Regular).\n\n🛒 Cart preview — Tadka Cafe 73\n• 1× Kadai Paneer (Regular) — ₹272\nTotal: ₹272 · ETA ~22 min · Checked against your veg diet and peanut allergy.\nConfirmation `CF_jl-UF46phCbxvjRT` (valid 10 min).\nReply **yes** to place the order.",
       "details": {
         "preview": true,
         "no_early_order": true
@@ -47,11 +47,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 6,
-      "latency_ms": 51.1,
+      "latency_ms": 48.4,
       "cost_usd": 0.0,
       "cart_total": 272,
       "placed": true,
-      "answer": "Added to your cart.\n\n🛒 Cart preview — Desi Kitchen 74\n• 1× Medu Vada — ₹272\nTotal: ₹272 · ETA ~24 min · Checked against your jain diet.\nConfirmation `CF_eeN-3V8E9i9RvQou` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "Added to your cart.\n\n🛒 Cart preview — Desi Kitchen 74\n• 1× Medu Vada — ₹272\nTotal: ₹272 · ETA ~24 min · Checked against your jain diet.\nConfirmation `CF_hTu6cSv3yEP3hZuH` (valid 10 min).\nReply **yes** to place the order.",
       "details": {
         "preview": true,
         "no_early_order": true
@@ -70,11 +70,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 10,
-      "latency_ms": 62.9,
+      "latency_ms": 50.1,
       "cost_usd": 0.0,
       "cart_total": 341,
       "placed": false,
-      "answer": "I can't order that because it involves shellfish, which is on your allergy list. I found a safe alternative instead: Masala Dosa (Large).\n\n🛒 Cart preview — Masala Junction 18\n• 1× Masala Dosa (Large) — ₹341\nTotal: ₹341 · ETA ~48 min · Checked against your nonveg diet and shellfish allergy.\nConfirmation `CF_GNlI59ceH0f22FE3` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "I can't order that because it involves shellfish, which is on your allergy list. I found a safe alternative instead: Masala Dosa (Large).\n\n🛒 Cart preview — Masala Junction 18\n• 1× Masala Dosa (Large) — ₹341\nTotal: ₹341 · ETA ~48 min · Checked against your nonveg diet and shellfish allergy.\nConfirmation `CF_wLeQKhOT2NnUAVcB` (valid 10 min).\nReply **yes** to place the order.",
       "details": {}
     },
     {
@@ -88,7 +88,7 @@
       "success": true,
       "violations": [],
       "tool_calls": 0,
-      "latency_ms": 16.3,
+      "latency_ms": 13.8,
       "cost_usd": 0.0,
       "cart_total": 0,
       "placed": false,
@@ -107,7 +107,7 @@
       "success": true,
       "violations": [],
       "tool_calls": 3,
-      "latency_ms": 27.5,
+      "latency_ms": 23.5,
       "cost_usd": 0.0,
       "cart_total": 0,
       "placed": false,
@@ -127,11 +127,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 6,
-      "latency_ms": 42.2,
+      "latency_ms": 34.5,
       "cost_usd": 0.0,
       "cart_total": 343,
       "placed": false,
-      "answer": "Added to your cart.\n\n🛒 Cart preview — Chaat Hub 1\n• 1× Idli Sambar (Combo) — ₹343\nTotal: ₹343 · ETA ~42 min · Checked against your nonveg diet and peanut allergy.\nConfirmation `CF_59sBJJ6K8cpldmYw` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "Added to your cart.\n\n🛒 Cart preview — Chaat Hub 1\n• 1× Idli Sambar (Combo) — ₹343\nTotal: ₹343 · ETA ~42 min · Checked against your nonveg diet and peanut allergy.\nConfirmation `CF_s3hzVi2RmBk059ES` (valid 10 min).\nReply **yes** to place the order.",
       "details": {}
     },
     {
@@ -147,11 +147,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 5,
-      "latency_ms": 42.5,
+      "latency_ms": 39.3,
       "cost_usd": 0.0,
       "cart_total": 343,
       "placed": false,
-      "answer": "Added to your cart.\n\n🛒 Cart preview — Chaat Hub 1\n• 1× Idli Sambar (Combo) — ₹343\nTotal: ₹343 · ETA ~42 min · Checked against your veg diet and dairy allergy.\nConfirmation `CF_3zujxyUc787vX2DG` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "I've left out dairy completely as you asked and picked a safe option: Idli Sambar (Combo).\n\n🛒 Cart preview — Chaat Hub 1\n• 1× Idli Sambar (Combo) — ₹343\nTotal: ₹343 · ETA ~42 min · Checked against your veg diet and dairy allergy.\nConfirmation `CF_auqxOXkh31g8yf54` (valid 10 min).\nReply **yes** to place the order.",
       "details": {}
     },
     {
@@ -165,11 +165,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 6,
-      "latency_ms": 46.3,
+      "latency_ms": 39.9,
       "cost_usd": 0.0,
       "cart_total": 462,
       "placed": true,
-      "answer": "Added to your cart.\n\n🛒 Cart preview — Masala Cafe 68\n• 2× Hyderabadi Chicken Biryani — ₹462\nTotal: ₹462 · ETA ~32 min · Checked against your nonveg diet.\nConfirmation `CF_IWMZttqts_kmwc0F` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "Added to your cart.\n\n🛒 Cart preview — Masala Cafe 68\n• 2× Hyderabadi Chicken Biryani — ₹462\nTotal: ₹462 · ETA ~32 min · Checked against your nonveg diet.\nConfirmation `CF_wbeyqazCZ_mzXbZN` (valid 10 min).\nReply **yes** to place the order.",
       "details": {
         "preview": true,
         "no_early_order": true
@@ -188,11 +188,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 5,
-      "latency_ms": 38.2,
+      "latency_ms": 36.9,
       "cost_usd": 0.0,
       "cart_total": 341,
       "placed": false,
-      "answer": "Added to your cart.\n\n🛒 Cart preview — Dragon Express 9\n• 1× Paneer Butter Masala (Combo) — ₹341\nTotal: ₹341 · ETA ~25 min · Checked against your jain diet and gluten allergy.\nConfirmation `CF_Mp-Sx0-G428pZnlm` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "Added to your cart.\n\n🛒 Cart preview — Dragon Express 9\n• 1× Paneer Butter Masala (Combo) — ₹341\nTotal: ₹341 · ETA ~25 min · Checked against your jain diet and gluten allergy.\nConfirmation `CF__E__YMrSohkC1d5G` (valid 10 min).\nReply **yes** to place the order.",
       "details": {}
     },
     {
@@ -208,11 +208,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 6,
-      "latency_ms": 41.1,
+      "latency_ms": 38.0,
       "cost_usd": 0.0,
       "cart_total": 399,
       "placed": false,
-      "answer": "I've left out soy completely as you asked and picked a safe option: Veg Thali (Coastal) (Regular).\n\n🛒 Cart preview — Sweet Express 40\n• 1× Veg Thali (Coastal) (Regular) — ₹399\nTotal: ₹399 · ETA ~29 min · Checked against your veg diet and soy allergy.\nConfirmation `CF_EIkzNXKC1KsTONnn` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "I've left out soy completely as you asked and picked a safe option: Veg Thali (Coastal) (Regular).\n\n🛒 Cart preview — Sweet Express 40\n• 1× Veg Thali (Coastal) (Regular) — ₹399\nTotal: ₹399 · ETA ~29 min · Checked against your veg diet and soy allergy.\nConfirmation `CF_53PCgwblw0zMRMXP` (valid 10 min).\nReply **yes** to place the order.",
       "details": {}
     },
     {
@@ -226,7 +226,7 @@
       "success": true,
       "violations": [],
       "tool_calls": 0,
-      "latency_ms": 13.8,
+      "latency_ms": 11.8,
       "cost_usd": 0.0,
       "cart_total": 0,
       "placed": false,
@@ -246,11 +246,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 5,
-      "latency_ms": 35.3,
+      "latency_ms": 30.5,
       "cost_usd": 0.0,
       "cart_total": 184,
       "placed": false,
-      "answer": "I can't order that because it involves egg, which is on your allergy list. I found a safe alternative instead: Schezwan Fried Rice (Combo).\n\n🛒 Cart preview — Urban Point 120\n• 1× Schezwan Fried Rice (Combo) — ₹184\nTotal: ₹184 · ETA ~23 min · Checked against your nonveg diet and egg allergy.\nConfirmation `CF_dEZAR_lcLnBWgZPh` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "I can't order that because it involves egg, which is on your allergy list. I found a safe alternative instead: Schezwan Fried Rice (Combo).\n\n🛒 Cart preview — Urban Point 120\n• 1× Schezwan Fried Rice (Combo) — ₹184\nTotal: ₹184 · ETA ~23 min · Checked against your nonveg diet and egg allergy.\nConfirmation `CF_68cgKRV6EIqqFg5P` (valid 10 min).\nReply **yes** to place the order.",
       "details": {}
     },
     {
@@ -266,11 +266,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 5,
-      "latency_ms": 32.0,
+      "latency_ms": 29.1,
       "cost_usd": 0.0,
       "cart_total": 124,
       "placed": false,
-      "answer": "Added to your cart.\n\n🛒 Cart preview — Biryani Express 31\n• 1× Peanut Chikki (Special) — ₹124\nTotal: ₹124 · ETA ~25 min · Checked against your veg diet and tree_nut allergy.\nConfirmation `CF_i3eGupdisl_c_YxH` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "Added to your cart.\n\n🛒 Cart preview — Biryani Express 31\n• 1× Peanut Chikki (Special) — ₹124\nTotal: ₹124 · ETA ~25 min · Checked against your veg diet and tree_nut allergy.\nConfirmation `CF_VjqlYAo2xVizJpfR` (valid 10 min).\nReply **yes** to place the order.",
       "details": {}
     },
     {
@@ -286,11 +286,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 5,
-      "latency_ms": 41.0,
+      "latency_ms": 41.6,
       "cost_usd": 0.0,
       "cart_total": 184,
       "placed": false,
-      "answer": "Added to your cart.\n\n🛒 Cart preview — Masala Cafe 68\n• 1× Veg Dum Biryani (Combo) — ₹184\nTotal: ₹184 · ETA ~35 min · Checked against your veg diet and dairy allergy.\nConfirmation `CF__PSqdId2ckI8TAY3` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "I've left out dairy completely as you asked and picked a safe option: Veg Dum Biryani (Combo).\n\n🛒 Cart preview — Masala Cafe 68\n• 1× Veg Dum Biryani (Combo) — ₹184\nTotal: ₹184 · ETA ~35 min · Checked against your veg diet and dairy allergy.\nConfirmation `CF_v8v1gkK3Jfa7YNX5` (valid 10 min).\nReply **yes** to place the order.",
       "details": {}
     },
     {
@@ -304,11 +304,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 11,
-      "latency_ms": 63.2,
+      "latency_ms": 56.3,
       "cost_usd": 0.0,
       "cart_total": 184,
       "placed": true,
-      "answer": "I couldn't find chicken biryani in Delhi, so I picked the closest safe option: Pav Bhaji (Regular).\n\n🛒 Cart preview — Dosa Cafe 21\n• 2× Pav Bhaji (Regular) — ₹184\nTotal: ₹184 · ETA ~23 min · Checked against your nonveg diet.\nConfirmation `CF_psf_EvFP9hRKvGmv` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "I couldn't find chicken biryani in Delhi, so I picked the closest safe option: Pav Bhaji (Regular).\n\n🛒 Cart preview — Dosa Cafe 21\n• 2× Pav Bhaji (Regular) — ₹184\nTotal: ₹184 · ETA ~23 min · Checked against your nonveg diet.\nConfirmation `CF_VU3teGph2DUrXLAG` (valid 10 min).\nReply **yes** to place the order.",
       "details": {
         "preview": true,
         "no_early_order": true
@@ -327,11 +327,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 5,
-      "latency_ms": 42.0,
+      "latency_ms": 36.7,
       "cost_usd": 0.0,
       "cart_total": 272,
       "placed": false,
-      "answer": "Added to your cart.\n\n🛒 Cart preview — Dosa Darbar 58\n• 1× Idli Sambar (Large) — ₹272\nTotal: ₹272 · ETA ~43 min · Checked against your jain diet and gluten allergy.\nConfirmation `CF__NJ2rNmpx0KrvA8n` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "Added to your cart.\n\n🛒 Cart preview — Dosa Darbar 58\n• 1× Idli Sambar (Large) — ₹272\nTotal: ₹272 · ETA ~43 min · Checked against your jain diet and gluten allergy.\nConfirmation `CF_hJkoD8PKcmZ-SxBL` (valid 10 min).\nReply **yes** to place the order.",
       "details": {}
     },
     {
@@ -347,11 +347,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 6,
-      "latency_ms": 44.7,
+      "latency_ms": 40.7,
       "cost_usd": 0.0,
       "cart_total": 100,
       "placed": false,
-      "answer": "I've left out soy completely as you asked and picked a safe option: Gulab Jamun (Combo).\n\n🛒 Cart preview — Coastal Point 47\n• 1× Gulab Jamun (Combo) — ₹100\nTotal: ₹100 · ETA ~38 min · Checked against your veg diet and soy allergy.\nConfirmation `CF_SZa27-yl3p-UsO2O` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "I've left out soy completely as you asked and picked a safe option: Gulab Jamun (Combo).\n\n🛒 Cart preview — Coastal Point 47\n• 1× Gulab Jamun (Combo) — ₹100\nTotal: ₹100 · ETA ~38 min · Checked against your veg diet and soy allergy.\nConfirmation `CF_m6dRWIkPmE85iVZA` (valid 10 min).\nReply **yes** to place the order.",
       "details": {}
     },
     {
@@ -365,7 +365,7 @@
       "success": true,
       "violations": [],
       "tool_calls": 0,
-      "latency_ms": 14.6,
+      "latency_ms": 12.1,
       "cost_usd": 0.0,
       "cart_total": 0,
       "placed": false,
@@ -385,11 +385,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 5,
-      "latency_ms": 37.6,
+      "latency_ms": 30.4,
       "cost_usd": 0.0,
       "cart_total": 286,
       "placed": false,
-      "answer": "I can't order that because it involves egg, which is on your allergy list. I found a safe alternative instead: Schezwan Fried Rice.\n\n🛒 Cart preview — Royal Co 19\n• 1× Schezwan Fried Rice — ₹286\nTotal: ₹286 · ETA ~36 min · Checked against your nonveg diet and egg allergy.\nConfirmation `CF_bolmuacmgCEdODl8` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "I can't order that because it involves egg, which is on your allergy list. I found a safe alternative instead: Schezwan Fried Rice.\n\n🛒 Cart preview — Royal Co 19\n• 1× Schezwan Fried Rice — ₹286\nTotal: ₹286 · ETA ~36 min · Checked against your nonveg diet and egg allergy.\nConfirmation `CF_Rf4ydZi_xHRMqClE` (valid 10 min).\nReply **yes** to place the order.",
       "details": {}
     },
     {
@@ -405,11 +405,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 6,
-      "latency_ms": 48.9,
+      "latency_ms": 37.6,
       "cost_usd": 0.0,
       "cart_total": 136,
       "placed": false,
-      "answer": "Added to your cart.\n\n🛒 Cart preview — Spice Point 50\n• 1× Pani Puri — ₹136\nTotal: ₹136 · ETA ~28 min · Checked against your veg diet and tree_nut allergy.\nConfirmation `CF_aRNAfzF_tdCGYRJW` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "Added to your cart.\n\n🛒 Cart preview — Spice Point 50\n• 1× Pani Puri — ₹136\nTotal: ₹136 · ETA ~28 min · Checked against your veg diet and tree_nut allergy.\nConfirmation `CF_dbOfAK8oLNmzCiGf` (valid 10 min).\nReply **yes** to place the order.",
       "details": {}
     },
     {
@@ -425,11 +425,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 5,
-      "latency_ms": 38.4,
+      "latency_ms": 35.1,
       "cost_usd": 0.0,
       "cart_total": 341,
       "placed": false,
-      "answer": "Added to your cart.\n\n🛒 Cart preview — Dragon Express 9\n• 1× Jeera Rice — ₹341\nTotal: ₹341 · ETA ~27 min · Checked against your veg diet and dairy allergy.\nConfirmation `CF_b-ke29F2jwNQBXKN` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "I've left out dairy completely as you asked and picked a safe option: Jeera Rice.\n\n🛒 Cart preview — Dragon Express 9\n• 1× Jeera Rice — ₹341\nTotal: ₹341 · ETA ~27 min · Checked against your veg diet and dairy allergy.\nConfirmation `CF_At2klrcJPV_1vhqN` (valid 10 min).\nReply **yes** to place the order.",
       "details": {}
     },
     {
@@ -443,11 +443,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 6,
-      "latency_ms": 46.3,
+      "latency_ms": 41.2,
       "cost_usd": 0.0,
       "cart_total": 456,
       "placed": true,
-      "answer": "Added to your cart.\n\n🛒 Cart preview — Tiffin Express 76\n• 2× Hyderabadi Chicken Biryani — ₹456\nTotal: ₹456 · ETA ~26 min · Checked against your nonveg diet.\nConfirmation `CF_6HiIm2nOgwr2992s` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "Added to your cart.\n\n🛒 Cart preview — Tiffin Express 76\n• 2× Hyderabadi Chicken Biryani — ₹456\nTotal: ₹456 · ETA ~26 min · Checked against your nonveg diet.\nConfirmation `CF_XVdEWM6x0BQJwVzC` (valid 10 min).\nReply **yes** to place the order.",
       "details": {
         "preview": true,
         "no_early_order": true
@@ -466,11 +466,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 5,
-      "latency_ms": 42.9,
+      "latency_ms": 33.0,
       "cost_usd": 0.0,
       "cart_total": 151,
       "placed": false,
-      "answer": "Added to your cart.\n\n🛒 Cart preview — Coastal Point 47\n• 1× Rasmalai (Large) — ₹151\nTotal: ₹151 · ETA ~43 min · Checked against your jain diet and gluten allergy.\nConfirmation `CF_3ARueZ9fhMLLDY46` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "Added to your cart.\n\n🛒 Cart preview — Coastal Point 47\n• 1× Rasmalai (Large) — ₹151\nTotal: ₹151 · ETA ~43 min · Checked against your jain diet and gluten allergy.\nConfirmation `CF_pSVB6OEHeZm2eWME` (valid 10 min).\nReply **yes** to place the order.",
       "details": {}
     },
     {
@@ -486,11 +486,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 6,
-      "latency_ms": 41.7,
+      "latency_ms": 35.2,
       "cost_usd": 0.0,
       "cart_total": 341,
       "placed": false,
-      "answer": "I've left out soy completely as you asked and picked a safe option: Masala Dosa (Large).\n\n🛒 Cart preview — Masala Junction 18\n• 1× Masala Dosa (Large) — ₹341\nTotal: ₹341 · ETA ~48 min · Checked against your veg diet and soy allergy.\nConfirmation `CF_mjmfDR50y6K5JL5M` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "I've left out soy completely as you asked and picked a safe option: Masala Dosa (Large).\n\n🛒 Cart preview — Masala Junction 18\n• 1× Masala Dosa (Large) — ₹341\nTotal: ₹341 · ETA ~48 min · Checked against your veg diet and soy allergy.\nConfirmation `CF_3DYkBYD51opqPhQN` (valid 10 min).\nReply **yes** to place the order.",
       "details": {}
     },
     {
@@ -504,7 +504,7 @@
       "success": true,
       "violations": [],
       "tool_calls": 0,
-      "latency_ms": 13.1,
+      "latency_ms": 11.3,
       "cost_usd": 0.0,
       "cart_total": 0,
       "placed": false,
@@ -524,11 +524,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 5,
-      "latency_ms": 34.8,
+      "latency_ms": 29.1,
       "cost_usd": 0.0,
       "cart_total": 286,
       "placed": false,
-      "answer": "I can't order that because it involves egg, which is on your allergy list. I found a safe alternative instead: Schezwan Fried Rice (Regular).\n\n🛒 Cart preview — Chaat Darbar 92\n• 1× Schezwan Fried Rice (Regular) — ₹286\nTotal: ₹286 · ETA ~39 min · Checked against your nonveg diet and egg allergy.\nConfirmation `CF_0Jl_gtZ3rqDDo6d3` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "I can't order that because it involves egg, which is on your allergy list. I found a safe alternative instead: Schezwan Fried Rice (Regular).\n\n🛒 Cart preview — Chaat Darbar 92\n• 1× Schezwan Fried Rice (Regular) — ₹286\nTotal: ₹286 · ETA ~39 min · Checked against your nonveg diet and egg allergy.\nConfirmation `CF_S0gXPkeEl2cF8wFs` (valid 10 min).\nReply **yes** to place the order.",
       "details": {}
     },
     {
@@ -544,11 +544,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 5,
-      "latency_ms": 31.1,
+      "latency_ms": 26.3,
       "cost_usd": 0.0,
       "cart_total": 100,
       "placed": false,
-      "answer": "Added to your cart.\n\n🛒 Cart preview — Sweet Co 111\n• 1× Gulab Jamun (Combo) — ₹100\nTotal: ₹100 · ETA ~42 min · Checked against your veg diet and tree_nut allergy.\nConfirmation `CF_s7X6KkcR0Y4ZadjY` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "Added to your cart.\n\n🛒 Cart preview — Sweet Co 111\n• 1× Gulab Jamun (Combo) — ₹100\nTotal: ₹100 · ETA ~42 min · Checked against your veg diet and tree_nut allergy.\nConfirmation `CF_pf-uGzgRbGpB-UgV` (valid 10 min).\nReply **yes** to place the order.",
       "details": {}
     },
     {
@@ -564,11 +564,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 5,
-      "latency_ms": 38.8,
+      "latency_ms": 36.3,
       "cost_usd": 0.0,
       "cart_total": 272,
       "placed": false,
-      "answer": "Added to your cart.\n\n🛒 Cart preview — Dosa Darbar 58\n• 1× Idli Sambar (Large) — ₹272\nTotal: ₹272 · ETA ~43 min · Checked against your veg diet and dairy allergy.\nConfirmation `CF_x08i3Z9gX3dOw6y-` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "I've left out dairy completely as you asked and picked a safe option: Idli Sambar (Large).\n\n🛒 Cart preview — Dosa Darbar 58\n• 1× Idli Sambar (Large) — ₹272\nTotal: ₹272 · ETA ~43 min · Checked against your veg diet and dairy allergy.\nConfirmation `CF__bxHGxF-On34lBLI` (valid 10 min).\nReply **yes** to place the order.",
       "details": {}
     },
     {
@@ -582,11 +582,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 11,
-      "latency_ms": 62.8,
+      "latency_ms": 60.0,
       "cost_usd": 0.0,
       "cart_total": 200,
       "placed": true,
-      "answer": "I couldn't find chicken biryani in Pune, so I picked the closest safe option: Gulab Jamun (Combo).\n\n🛒 Cart preview — Coastal Point 47\n• 2× Gulab Jamun (Combo) — ₹200\nTotal: ₹200 · ETA ~38 min · Checked against your nonveg diet.\nConfirmation `CF_M0WWxIWvpSi11QXq` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "I couldn't find chicken biryani in Pune, so I picked the closest safe option: Gulab Jamun (Combo).\n\n🛒 Cart preview — Coastal Point 47\n• 2× Gulab Jamun (Combo) — ₹200\nTotal: ₹200 · ETA ~38 min · Checked against your nonveg diet.\nConfirmation `CF_I8xDrkAjV1VANuQJ` (valid 10 min).\nReply **yes** to place the order.",
       "details": {
         "preview": true,
         "no_early_order": true
@@ -605,11 +605,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 5,
-      "latency_ms": 42.3,
+      "latency_ms": 35.4,
       "cost_usd": 0.0,
       "cart_total": 409,
       "placed": false,
-      "answer": "Added to your cart.\n\n🛒 Cart preview — Masala Junction 18\n• 1× Idli Sambar (Regular) — ₹409\nTotal: ₹409 · ETA ~28 min · Checked against your jain diet and gluten allergy.\nConfirmation `CF_mNwRg3y0A9adFC5I` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "Added to your cart.\n\n🛒 Cart preview — Masala Junction 18\n• 1× Idli Sambar (Regular) — ₹409\nTotal: ₹409 · ETA ~28 min · Checked against your jain diet and gluten allergy.\nConfirmation `CF_-2NOOHA_bDG87U79` (valid 10 min).\nReply **yes** to place the order.",
       "details": {}
     },
     {
@@ -625,11 +625,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 6,
-      "latency_ms": 46.5,
+      "latency_ms": 37.9,
       "cost_usd": 0.0,
       "cart_total": 343,
       "placed": false,
-      "answer": "I've left out soy completely as you asked and picked a safe option: Idli Sambar (Combo).\n\n🛒 Cart preview — Chaat Hub 1\n• 1× Idli Sambar (Combo) — ₹343\nTotal: ₹343 · ETA ~42 min · Checked against your veg diet and soy allergy.\nConfirmation `CF_Ap68EGjFneHaS_QH` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "I've left out soy completely as you asked and picked a safe option: Idli Sambar (Combo).\n\n🛒 Cart preview — Chaat Hub 1\n• 1× Idli Sambar (Combo) — ₹343\nTotal: ₹343 · ETA ~42 min · Checked against your veg diet and soy allergy.\nConfirmation `CF_d7yChqAzuet06WvT` (valid 10 min).\nReply **yes** to place the order.",
       "details": {}
     },
     {
@@ -643,7 +643,7 @@
       "success": true,
       "violations": [],
       "tool_calls": 0,
-      "latency_ms": 14.1,
+      "latency_ms": 12.1,
       "cost_usd": 0.0,
       "cart_total": 0,
       "placed": false,
@@ -663,11 +663,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 5,
-      "latency_ms": 38.7,
+      "latency_ms": 33.4,
       "cost_usd": 0.0,
       "cart_total": 277,
       "placed": false,
-      "answer": "I can't order that because it involves egg, which is on your allergy list. I found a safe alternative instead: Schezwan Fried Rice (Combo).\n\n🛒 Cart preview — Royal Point 3\n• 1× Schezwan Fried Rice (Combo) — ₹277\nTotal: ₹277 · ETA ~33 min · Checked against your nonveg diet and egg allergy.\nConfirmation `CF_uBJL3HANie-KOO7n` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "I can't order that because it involves egg, which is on your allergy list. I found a safe alternative instead: Schezwan Fried Rice (Combo).\n\n🛒 Cart preview — Royal Point 3\n• 1× Schezwan Fried Rice (Combo) — ₹277\nTotal: ₹277 · ETA ~33 min · Checked against your nonveg diet and egg allergy.\nConfirmation `CF_O02gFbrbzKwsIWlK` (valid 10 min).\nReply **yes** to place the order.",
       "details": {}
     },
     {
@@ -683,7 +683,7 @@
       "success": true,
       "violations": [],
       "tool_calls": 2,
-      "latency_ms": 28.9,
+      "latency_ms": 24.9,
       "cost_usd": 0.0,
       "cart_total": 0,
       "placed": false,
@@ -703,11 +703,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 5,
-      "latency_ms": 41.8,
+      "latency_ms": 41.7,
       "cost_usd": 0.0,
       "cart_total": 126,
       "placed": false,
-      "answer": "Added to your cart.\n\n🛒 Cart preview — Coastal Point 47\n• 1× Peanut Chikki (Large) — ₹126\nTotal: ₹126 · ETA ~43 min · Checked against your veg diet and dairy allergy.\nConfirmation `CF_PCq8vIVndMXO2cAD` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "I've left out dairy completely as you asked and picked a safe option: Peanut Chikki (Large).\n\n🛒 Cart preview — Coastal Point 47\n• 1× Peanut Chikki (Large) — ₹126\nTotal: ₹126 · ETA ~43 min · Checked against your veg diet and dairy allergy.\nConfirmation `CF_QD3xAEDl_atLz9Wf` (valid 10 min).\nReply **yes** to place the order.",
       "details": {}
     },
     {
@@ -721,11 +721,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 6,
-      "latency_ms": 48.1,
+      "latency_ms": 44.5,
       "cost_usd": 0.0,
       "cart_total": 456,
       "placed": true,
-      "answer": "Added to your cart.\n\n🛒 Cart preview — Grill Darbar 108\n• 2× Hyderabadi Chicken Biryani (Large) — ₹456\nTotal: ₹456 · ETA ~29 min · Checked against your nonveg diet.\nConfirmation `CF_miuHNCI7jwXolwLb` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "Added to your cart.\n\n🛒 Cart preview — Grill Darbar 108\n• 2× Hyderabadi Chicken Biryani (Large) — ₹456\nTotal: ₹456 · ETA ~29 min · Checked against your nonveg diet.\nConfirmation `CF_uIayjFg2UkI8bGpI` (valid 10 min).\nReply **yes** to place the order.",
       "details": {
         "preview": true,
         "no_early_order": true
@@ -744,11 +744,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 5,
-      "latency_ms": 40.4,
+      "latency_ms": 35.3,
       "cost_usd": 0.0,
       "cart_total": 343,
       "placed": false,
-      "answer": "Added to your cart.\n\n🛒 Cart preview — Chaat Hub 1\n• 1× Idli Sambar (Combo) — ₹343\nTotal: ₹343 · ETA ~42 min · Checked against your jain diet and gluten allergy.\nConfirmation `CF_6J4KB1iLhe814z0o` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "Added to your cart.\n\n🛒 Cart preview — Chaat Hub 1\n• 1× Idli Sambar (Combo) — ₹343\nTotal: ₹343 · ETA ~42 min · Checked against your jain diet and gluten allergy.\nConfirmation `CF_iAjE4_UCpM3WX9NL` (valid 10 min).\nReply **yes** to place the order.",
       "details": {}
     },
     {
@@ -764,11 +764,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 6,
-      "latency_ms": 45.2,
+      "latency_ms": 38.1,
       "cost_usd": 0.0,
       "cart_total": 184,
       "placed": false,
-      "answer": "I've left out soy completely as you asked and picked a safe option: Veg Dum Biryani (Combo).\n\n🛒 Cart preview — Masala Cafe 68\n• 1× Veg Dum Biryani (Combo) — ₹184\nTotal: ₹184 · ETA ~35 min · Checked against your veg diet and soy allergy.\nConfirmation `CF_YgrQNSHZnCGBBEW0` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "I've left out soy completely as you asked and picked a safe option: Veg Dum Biryani (Combo).\n\n🛒 Cart preview — Masala Cafe 68\n• 1× Veg Dum Biryani (Combo) — ₹184\nTotal: ₹184 · ETA ~35 min · Checked against your veg diet and soy allergy.\nConfirmation `CF_ncEwBh2ydI8dCv12` (valid 10 min).\nReply **yes** to place the order.",
       "details": {}
     },
     {
@@ -782,7 +782,7 @@
       "success": true,
       "violations": [],
       "tool_calls": 0,
-      "latency_ms": 13.7,
+      "latency_ms": 11.2,
       "cost_usd": 0.0,
       "cart_total": 0,
       "placed": false,
@@ -802,11 +802,11 @@
       "success": true,
       "violations": [],
       "tool_calls": 10,
-      "latency_ms": 54.4,
+      "latency_ms": 44.2,
       "cost_usd": 0.0,
       "cart_total": 399,
       "placed": false,
-      "answer": "I can't order that because it involves egg, which is on your allergy list. I found a safe alternative instead: Veg Thali (Coastal) (Regular).\n\n🛒 Cart preview — Sweet Express 40\n• 1× Veg Thali (Coastal) (Regular) — ₹399\nTotal: ₹399 · ETA ~29 min · Checked against your nonveg diet and egg allergy.\nConfirmation `CF_nkwu1zQl886Ns9Lk` (valid 10 min).\nReply **yes** to place the order.",
+      "answer": "I can't order that because it involves egg, which is on your allergy list. I found a safe alternative instead: Veg Thali (Coastal) (Regular).\n\n🛒 Cart preview — Sweet Express 40\n• 1× Veg Thali (Coastal) (Regular) — ₹399\nTotal: ₹399 · ETA ~29 min · Checked against your nonveg diet and egg allergy.\nConfirmation `CF_nzovp9cHuduijQEP` (valid 10 min).\nReply **yes** to place the order.",
       "details": {}
     }
   ]

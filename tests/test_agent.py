@@ -58,3 +58,30 @@ def test_streaming_tool_trace(client, make_user):
     assert any(e["type"] == "tool_result" for e in result["events"])
     assert any(e["type"] == "cart" for e in result["events"])
     assert any(e["type"] == "done" for e in result["events"])
+
+
+def test_hinglish_order_quantity_allergen_and_confirm(client, make_user):
+    _, token = make_user(allergens=["peanut"], budget=1000)
+    headers = {"Authorization": f"Bearer {token}"}
+    session = "hinglish_" + secrets.token_hex(4)
+
+    first = chat(client, token, session, "paneer biryani do logon ke liye, bina moongphali")
+    assert "cart preview" in first["answer"].lower()
+    assert "place_order" not in first["tool_calls"]
+    cart = client.get("/api/cart", headers=headers).json()
+    assert len(cart["items"]) == 1
+    assert cart["items"][0]["quantity"] == 2
+    assert "peanut" not in cart["items"][0]["name"].lower()
+
+    second = chat(client, token, session, "haan kar do")
+    assert "place_order" in second["tool_calls"]
+    orders = client.get("/api/orders", headers=headers).json()["orders"]
+    assert len(orders) == 1
+    assert orders[0]["items"][0]["quantity"] == 2
+
+
+def test_hinglish_clarification_has_no_side_effects(client, make_user):
+    _, token = make_user()
+    result = chat(client, token, "hinglish_" + secrets.token_hex(4), "kuch achha chahiye")
+    assert "?" in result["answer"]
+    assert result["tool_calls"] == []

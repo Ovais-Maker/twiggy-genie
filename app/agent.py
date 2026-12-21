@@ -26,6 +26,8 @@ WORD_NUMBERS = {
     "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
     "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
     "a": 1, "an": 1,
+    # Hinglish numbers (bonus: voice/Hinglish ordering).
+    "ek": 1, "do": 2, "teen": 3, "char": 4, "paanch": 5, "chhah": 6,
 }
 CUISINE_WORDS = [
     ("biryani", "Biryani"), ("chinese", "Chinese"), ("south indian", "South Indian"),
@@ -45,6 +47,36 @@ CONFIRM_WORDS = re.compile(
     r"go ahead|do it|approve|final|sure|please do)\b",
     re.IGNORECASE,
 )
+
+# Bonus: Hinglish input is normalised to the English cues the planner already
+# understands. Order matters — multi-word intents are handled before single words.
+HINGLISH_REPLACEMENTS: list[tuple[str, str]] = [
+    (r"\b(?:pehle jaisa|roz wala|har roz|roz ka)\b", "usual"),
+    (r"\b(?:kahan hai|kidhar hai|kahan pahuncha)\b", "track"),
+    (r"\b(?:cancel karo|vapis karo|wapas karo|radd karo)\b", "cancel"),
+    (r"\b(\d{2,5})\s*(?:se kam|se less|ke andar|ke bajoat)\b", r"under \1"),
+    (r"\b(?:kam mirch|kam spicy|komal)\b", "less spicy"),
+    (r"\b(?:teekha|tikha|masaledar|mirchi)\b", "spicy"),
+    (r"\b(?:moong phali|moongphali|mung phali)\b", "peanut"),
+    (r"\b(?:jhinga|jhingsa)\b", "prawn"),
+    (r"\b(?:anda|ando)\b", "egg"),
+    (r"\b(?:doodh)\b", "milk"),
+    (r"\b(?:kaju)\b", "cashew"),
+    (r"\b(?:badam)\b", "almond"),
+    (r"\b(?:shudh|shuddh)\b", "pure"),
+    (r"\b(?:kuch achha|kuch acha|koi achha)\b", "something nice"),
+    (r"\b(?:bina)\b", "without"),
+    (r"\b(?:chahiye|chaie|chaheye|mangao|manga do)\b", "order"),
+    (r"\b(?:haan ji|ji haan|haan|theek hai|theek|kar do|karo)\b", "yes"),
+]
+
+
+def _normalize_hinglish(text: str) -> str:
+    """Map common Hinglish phrases onto the planner's English cue vocabulary."""
+    lowered = text.lower()
+    for pattern, replacement in HINGLISH_REPLACEMENTS:
+        lowered = re.sub(pattern, replacement, lowered)
+    return lowered
 
 
 def set_mcp_server(server: FastMCP) -> None:
@@ -105,7 +137,8 @@ def _mentioned_allergens(text: str) -> set[str]:
 def _detect_quantity(text: str) -> int | None:
     patterns = [
         r"\bfor\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b",
-        r"\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+"
+        r"\b(ek|do|teen|char|paanch|chhah)\s+(?:log|logo|logon|vyakti|person|people)\b",
+        r"\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|paanch|chhah)\s+"
         r"(?:[a-z]+\s+){0,2}?(?:biryanis?|biryani|biryanies|dosas?|dishes|items|"
         r"portions|pieces|servings|curr(?:y|ies)|cakes?)\b",
     ]
@@ -135,7 +168,7 @@ def _detect_dish_query(text: str) -> str | None:
 
 
 def parse_plan(text: str, profile: dict[str, Any], state: SessionState) -> Plan:
-    lowered = text.lower().strip()
+    lowered = _normalize_hinglish(text).strip()
     plan = Plan()
     plan.confirmation_yes = bool(CONFIRM_WORDS.match(lowered))
     if re.search(r"\b(cancel|refund)\b", lowered):
@@ -191,6 +224,17 @@ def parse_plan(text: str, profile: dict[str, Any], state: SessionState) -> Plan:
         r"\b(?:arrives?|arrival|delivery|in|within|under|by|before)\s+(\d+)\s*(?:min|mins|minutes)\b",
         lowered,
     )
+    if not eta_match:
+        # "30 min me" / "30 minute andar"
+        eta_match = re.search(
+            r"\b(\d+)\s*(?:min|mins|minute|minutes)\s*(?:me|mein|andar)\b", lowered
+        )
+    if not eta_match:
+        # "jaldi 30 min me"
+        eta_match = re.search(
+            r"\b(?:jaldi|jald)\s*(?:me|mein)?\s*(\d+)\s*(?:min|mins|minute|minutes)\b",
+            lowered,
+        )
     if eta_match:
         plan.max_eta = int(eta_match.group(1))
     price_text = lowered.replace(eta_match.group(0), " ") if eta_match else lowered
@@ -201,7 +245,7 @@ def parse_plan(text: str, profile: dict[str, Any], state: SessionState) -> Plan:
 
     mentioned = _mentioned_allergens(lowered)
     user_allergens = set(profile["allergens"])
-    if "allergic" in lowered or "allergy" in lowered:
+    if re.search(r"\b(?:allergic|allergy|without|no)\b", lowered):
         plan.allergy_mention = next(iter(mentioned & user_allergens), None)
     if plan.dish_query:
         plan.requested_allergen = next(
