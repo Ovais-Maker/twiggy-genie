@@ -1,0 +1,178 @@
+const $ = (id) => document.getElementById(id);
+const state = {
+  token: localStorage.getItem('twiggy_token') || '',
+  sessionId: localStorage.getItem('twiggy_session') || ('s_' + Math.random().toString(36).slice(2)),
+  messages: [],
+  cart: null,
+  orderSource: null,
+};
+
+localStorage.setItem('twiggy_session', state.sessionId);
+$('tokenInput').value = state.token;
+
+function setToken(token) {
+  state.token = token;
+  localStorage.setItem('twiggy_token', token);
+  $('tokenInput').value = token;
+  loadProfile();
+  startOrderStream();
+}
+
+async function api(path, options = {}) {
+  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+  if (state.token) headers.Authorization = `Bearer ${state.token}`;
+  const res = await fetch(path, { ...options, headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+async function loadProfile() {
+  if (!state.token) { $('profile').textContent = 'Set a token to load your profile.'; return; }
+  try {
+    const { profile } = await api('/api/profile');
+    $('profile').innerHTML = `<b>${escapeHtml(profile.name || 'User')}</b><br>${escapeHtml(profile.city)} · ${escapeHtml(profile.diet)}<br>Allergens: ${escapeHtml((profile.allergens || []).join(', ') || 'none')}<br>Budget: ₹${profile.budget}`;
+  } catch (e) { $('profile').textContent = e.message; }
+}
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function addMessage(role, text) {
+  const div = document.createElement('div');
+  div.className = `bubble ${role}`;
+  div.textContent = text;
+  $('messages').appendChild(div);
+  $('messages').scrollTop = $('messages').scrollHeight;
+  return div;
+}
+
+function addTrace(name, args) {
+  const div = document.createElement('div');
+  div.className = 'trace-item';
+  div.innerHTML = `<span class="name">${escapeHtml(name)}</span><span class="args">${escapeHtml(JSON.stringify(args))}</span>`;
+  $('trace').appendChild(div);
+  return div;
+}
+
+function renderCart(cart) {
+  state.cart = cart;
+  const items = cart?.items || [];
+  $('cartCount').textContent = items.reduce((n, i) => n + i.quantity, 0);
+  if (!items.length) { $('cart').innerHTML = '<p class="muted">Your cart is empty.</p>'; return; }
+  const rows = items.map(i => `<div class="cart-item"><span>${i.quantity}× ${escapeHtml(i.name)}</span><b>₹${i.line_total}</b></div>`).join('');
+  $('cart').innerHTML = rows + `<div class="cart-total"><span>Total</span><span>₹${cart.total}</span></div>`;
+}
+
+function renderOrder(order) {
+  if (!order) return;
+  const steps = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'];
+  const idx = steps.indexOf(order.status);
+  $('order').innerHTML = `<div style="font-size:12px;color:var(--muted);margin-bottom:6px">${escapeHtml(order.id)} · ₹${order.total}</div>` +
+    steps.map((s, n) => `<div class="order-step ${n <= idx || order.status === 'CANCELLED' ? 'done' : ''}">${n <= idx ? '●' : '○'} ${s.replaceAll('_', ' ')}</div>`).join('');
+}
+
+async function sendMessage(text) {
+  if (!state.token) { addMessage('assistant', 'Set a bearer token first (Test token or Sign up / Log in).'); return; }
+  addMessage('user', text);
+  const assistant = addMessage('assistant', '');
+  $('messageInput').disabled = true;
+  try {
+    const res = await fetch('/api/genie/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.token}` },
+      body: JSON.stringify({ session_id: state.sessionId, message: text, history: state.messages.slice(-8) }),
+    });
+    if (!res.ok && res.status !== 200) throw new Error(`HTTP ${res.status}`);
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let done = null;
+    while (true) {
+      const { value, done: finished } = await reader.read();
+      if (finished) break;
+      buffer += decoder.decode(value, { stream: true });
+      let pos;
+      while ((pos = buffer.indexOf('\n\n')) !== -1) {
+        const chunk = buffer.slice(0, pos).trim();
+        buffer = buffer.slice(pos + 2);
+        if (!chunk.startsWith('data:')) continue;
+        const event = JSON.parse(chunk.slice(5).trim());
+        if (event.type === 'token') assistant.textContent += event.text;
+        else if (event.type === 'tool_call') { const el = addTrace(event.name, event.arguments); el.dataset.tool = event.name; }
+        else if (event.type === 'tool_result') {
+          const el = [...document.querySelectorAll('.trace-item')].reverse().find(x => x.dataset.tool === event.name && !x.classList.contains('ok') && !x.classList.contains('err'));
+          if (el) { el.classList.add(event.ok ? 'ok' : 'err'); el.title = event.summary || ''; el.innerHTML += `<span> → ${escapeHtml(event.summary || '')}</span>`; }
+        } else if (event.type === 'cart') renderCart(event.cart);
+        else if (event.type === 'order') { renderOrder(event.order); startOrderStream(); }
+        else if (event.type === 'done') done = event;
+      }
+    }
+    if (!assistant.textContent) assistant.textContent = done?.answer || 'Done.';
+    if (done) state.messages.push({ role: 'user', content: text }, { role: 'assistant', content: done.answer });
+  } catch (e) {
+    assistant.textContent = `Error: ${e.message}`;
+  } finally {
+    $('messageInput').disabled = false;
+    $('messageInput').focus();
+  }
+}
+
+function startOrderStream() {
+  if (!state.token) return;
+  if (state.orderSource) state.orderSource.close();
+  $('liveDot').classList.add('live');
+  state.orderSource = new EventSource(`/api/orders/stream?token=${encodeURIComponent(state.token)}`);
+  state.orderSource.onmessage = (e) => {
+    const event = JSON.parse(e.data);
+    if (event.type === 'order') renderOrder(event.order);
+  };
+  state.orderSource.onerror = () => { $('liveDot').classList.remove('live'); };
+}
+
+$('chatForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const text = $('messageInput').value.trim();
+  if (!text) return;
+  $('messageInput').value = '';
+  sendMessage(text);
+});
+document.querySelectorAll('.chip').forEach(chip => chip.addEventListener('click', () => sendMessage(chip.textContent)));
+$('newChatBtn').addEventListener('click', () => {
+  state.sessionId = 's_' + Math.random().toString(36).slice(2);
+  localStorage.setItem('twiggy_session', state.sessionId);
+  state.messages = [];
+  $('messages').innerHTML = '';
+  $('trace').innerHTML = '';
+});
+$('tokenInput').addEventListener('change', e => setToken(e.target.value.trim()));
+$('testTokenBtn').addEventListener('click', async () => {
+  try {
+    const diet = prompt('Diet (veg / jain / eggetarian / nonveg):', 'veg') || 'veg';
+    const allergens = (prompt('Allergens (comma separated):', 'peanut') || '').split(',').map(s => s.trim()).filter(Boolean);
+    const city = prompt('City:', 'Bengaluru') || 'Bengaluru';
+    const { token } = await api('/api/eval/token', { method: 'POST', body: JSON.stringify({ diet, allergens, city, budget: 500 }) });
+    setToken(token);
+  } catch (e) { alert(e.message); }
+});
+
+$('authBtn').addEventListener('click', () => $('authDialog').showModal());
+async function auth(path) {
+  const allergens = $('authAllergens').value.split(',').map(s => s.trim()).filter(Boolean);
+  const body = {
+    email: $('authEmail').value, password: $('authPassword').value,
+    name: $('authName').value || undefined, diet: $('authDiet').value,
+    city: $('authCity').value, allergens,
+  };
+  try {
+    const data = await api(path, { method: 'POST', body: JSON.stringify(body) });
+    setToken(data.token);
+    $('authMessage').textContent = 'Done — token loaded.';
+    setTimeout(() => $('authDialog').close(), 500);
+  } catch (e) { $('authMessage').textContent = e.message; }
+}
+$('loginSubmit').addEventListener('click', () => auth('/api/auth/login'));
+$('signupSubmit').addEventListener('click', () => auth('/api/auth/signup'));
+
+if (state.token) { loadProfile(); startOrderStream(); }

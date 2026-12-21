@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+.venv/
+venv/
+.env
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/test_twiggy.db*
+token.txt
+*.log
+.DS_Store

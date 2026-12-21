@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Twiggy Genie — order with any assistant</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="spark">✦</span> Twiggy <b>Genie</b></div>
+    <div class="tagline">Order food by talking. Guardrails built in.</div>
+    <div class="header-actions">
+      <input id="tokenInput" class="token-input" type="password" placeholder="Bearer token" />
+      <button id="testTokenBtn" class="btn ghost" title="Create a fresh eval user">Test token</button>
+      <button id="authBtn" class="btn ghost">Sign up / Log in</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="chat-card">
+      <div class="chat-head">
+        <div>
+          <h1>What are you craving?</h1>
+          <p class="muted">Try: “order something spicy under ₹300 in 30 min, no peanuts, I'm veg”</p>
+        </div>
+        <button id="newChatBtn" class="btn ghost small">New chat</button>
+      </div>
+
+      <div id="messages" class="messages" aria-live="polite">
+        <div class="bubble assistant welcome">
+          Hi! I'm Genie. Tell me what you'd like to eat — I'll check the menu, respect your diet and
+          allergies, show you a cart preview, and only order after you say yes.
+        </div>
+      </div>
+
+      <div id="trace" class="trace"></div>
+
+      <form id="chatForm" class="composer">
+        <input id="messageInput" autocomplete="off" placeholder="Message Genie…" />
+        <button class="btn primary" type="submit">Send</button>
+      </form>
+      <div class="quick">
+        <button class="chip">something spicy under ₹300 in 30 min</button>
+        <button class="chip">jain food, gluten free</button>
+        <button class="chip">chicken biryani for two</button>
+        <button class="chip">make it two</button>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="panel">
+        <div class="panel-head"><h2>Live cart</h2><span id="cartCount" class="pill">0</span></div>
+        <div id="cart" class="cart"><p class="muted">Your cart is empty.</p></div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>Order tracking</h2><span id="liveDot" class="dot"></span></div>
+        <div id="order" class="order"><p class="muted">No active order yet.</p></div>
+      </section>
+      <section class="panel profile-panel">
+        <div class="panel-head"><h2>Profile</h2></div>
+        <div id="profile" class="muted">Set a token to load your profile.</div>
+      </section>
+    </aside>
+  </main>
+
+  <dialog id="authDialog">
+    <form id="authForm" method="dialog">
+      <h2>Sign up / Log in</h2>
+      <input id="authEmail" placeholder="you@example.com" required />
+      <input id="authPassword" type="password" placeholder="Password (6+ chars)" required />
+      <input id="authName" placeholder="Your name" />
+      <select id="authDiet">
+        <option value="nonveg">non-veg</option><option value="veg">veg</option>
+        <option value="jain">jain</option><option value="eggetarian">eggetarian</option>
+      </select>
+      <input id="authCity" placeholder="City" value="Bengaluru" />
+      <input id="authAllergens" placeholder="Allergens, e.g. peanut,dairy" />
+      <div class="dialog-actions">
+        <button value="cancel" class="btn ghost">Close</button>
+        <button type="button" id="loginSubmit" class="btn ghost">Log in</button>
+        <button type="button" id="signupSubmit" class="btn primary">Sign up</button>
+      </div>
+      <p id="authMessage" class="muted"></p>
+    </form>
+  </dialog>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

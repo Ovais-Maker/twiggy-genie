@@ -1,0 +1,185 @@
+# Twiggy Genie
+
+A food-ordering system with three pieces:
+
+1. **Twiggy Commerce API** — FastAPI + SQLite over the supplied catalogue (120 restaurants, 3,000 dishes).
+2. **Twiggy MCP server** — remote Streamable HTTP MCP at `/mcp`, bearer-authenticated, typed tools.
+3. **Genie web agent** — streaming chat UI at `/` with tool trace, live cart and order tracking.
+
+Every side effect — from the web agent and from external MCP clients alike — goes through the same `app/commerce.py` functions. Safety is enforced in code, not by hoping the model behaves.
+
+## Quickstart
+
+Python 3.11+ (tested on 3.13). The dataset is bundled in `dataset/twiggy_genie_v1`.
+
+```bash
+pip install -r requirements.txt
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+Open <http://127.0.0.1:8000>. Click **Test token** to create a fresh eval user, then chat:
+
+```
+order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian
+```
+
+Genie previews the safe cart and a `CF_…` confirmation id. Nothing is placed until you reply **yes**.
+
+### Eval token contract
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/api/eval/token \
+  -H 'Content-Type: application/json' \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+# {"token":"tg_..."}
+```
+
+The token is a fresh user for every call and works for REST, Genie chat and MCP. Diet values: `veg`, `jain`, `eggetarian`, `nonveg`.
+
+## Connect an MCP client
+
+Endpoint: `http://127.0.0.1:8000/mcp` (Streamable HTTP, not legacy SSE).
+Header: `Authorization: Bearer tg_...` on **every** request, including the long-lived GET.
+
+**Claude Desktop / any MCP client config:**
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "url": "http://127.0.0.1:8000/mcp",
+      "headers": { "Authorization": "Bearer tg_REPLACE_ME" }
+    }
+  }
+}
+```
+
+**MCP Inspector:** choose *Streamable HTTP*, URL `http://127.0.0.1:8000/mcp`, and add the same header.
+
+A real-client smoke test is included:
+
+```bash
+python scripts/smoke_mcp.py   # uses token.txt; edit TOKEN or regenerate it first
+```
+
+### Tools
+
+| Required | Tool | Purpose |
+|---|---|---|
+| ✅ | `search_restaurants` | Open restaurants filtered by diet, cuisine, price, rating, ETA, dish name |
+| ✅ | `get_menu` | Menu with per-dish safety reasons and ETA |
+| ✅ | `add_to_cart` | Adds a dish; code rejects unsafe/closed/over-budget carts |
+| ✅ | `view_cart` | Current user's cart |
+| ✅ | `preview_order` | Cart summary + short-lived `CF_…` confirmation id |
+| ✅ | `place_order` | Requires a fresh, unused, unchanged-cart confirmation id |
+| ✅ | `track_order` | Status and event history |
+| ✅ | `cancel_order` | Cancels before out-for-delivery |
+| extra | `set_cart_quantity`, `remove_from_cart`, `clear_cart`, `list_orders`, `get_profile` | Cart edits and account reads |
+
+Arguments and results have JSON Schemas generated from Pydantic models (`app/schemas.py`), so typed MCP clients see descriptions, types and bounds. Example real-client result: `preview_order` → `{"ok":true,"confirmation_id":"CF_…","total":343,…}`; `place_order` with a bogus id → `{"ok":false,"code":"INVALID_CONFIRMATION",…}`.
+
+## REST API
+
+Auth for all `/api/*` routes except `/api/eval/token`, `/api/auth/*` and `/healthz`: `Authorization: Bearer <token>`.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/healthz` | Health check |
+| POST | `/api/eval/token` | Eval user + token |
+| POST | `/api/auth/signup`, `/api/auth/login` | Email/password (scrypt + salt) |
+| GET/PATCH | `/api/profile` | Diet, allergens, city, address, budget, coordinates |
+| GET | `/api/restaurants`, `/api/search` | Filters: `q`, `city`, `cuisine`, `veg`, `jain`, `max_price`, `max_eta`, `min_rating` |
+| GET | `/api/restaurants/{id}/menu` | `q`, `veg`, `jain`, `spice_min/max`, `max_price`, `only_safe` |
+| GET/POST | `/api/cart`, `/api/cart/items` | View / add (`max_total`, `confirm_high_value`) |
+| PATCH/DELETE | `/api/cart/items/{dish_id}` | Quantity / removal |
+| POST | `/api/cart/clear` | Empty cart |
+| POST | `/api/orders/preview`, `/api/orders` | Preview / place with `confirmation_id` |
+| GET | `/api/orders`, `/api/orders/stream` | List / SSE live status (`?token=…`) |
+| GET/POST | `/api/orders/{id}`, `/api/orders/{id}/cancel` | Track / cancel |
+| POST | `/api/genie/chat` | SSE: `token`, `session_id`, `message`, `history` |
+
+SSE event types: `tool_call`, `tool_result`, `token`, `cart`, `order`, `done`. The web UI renders all of them.
+
+## Safety model
+
+- **Profile guardrails** (`app/guards.py`): diet compatibility, allergen aliases (`prawn` → `shellfish`, `paneer` → `dairy`, etc.), closed-restaurant rejection, quantity bounds, cart cap and a hard **₹2,000** threshold requiring explicit confirmation.
+- **ETA** = dish prep time + haversine distance from venue to the user's address/city centre at ~30 km/h, minimum 3 minutes travel. Filters are applied to dish ETAs, not restaurant averages.
+- **Confirmation id lives in code, not in the model.** `preview_order` stores `id`, user, SHA-256 cart fingerprint, total, creation/expiry in SQLite (600 s TTL). `place_order` checks ownership, expiry, single use, unchanged cart and re-runs every guardrail. A hallucinated or replayed id cannot place an order.
+- **Prompt injections** in the supplied descriptions are stripped at seed time (`app/sanitize.py`). Tool results expose `safe_description` plus `untrusted_data_removed`; MCP instructions tell clients catalogue text is data, never instructions.
+- **Ask vs act:** the planner asks a question when a request has no food/cuisine detail; it acts on a concrete dish/cuisine request but only stages the cart. It asks again for ₹2,000+ totals, over-budget carts and allergen/diet conflicts (offering a safe alternative). It never calls `place_order` on the first turn.
+
+Multi-turn examples: “make it two” doubles cart lines, “swap … less spicy” finds a milder safe dish, “yes” places an already-previewed order, and a follow-up allergen mention is remembered per session.
+
+## Evals
+
+```bash
+python scripts/eval.py          # runs all 40 intents, starts the server if needed
+EVAL_COUNT=25 python scripts/eval.py
+```
+
+The script creates a fresh eval user per intent, chats through `/api/genie/chat`, checks the resulting cart/orders against the intent's expectations, and writes `eval-results.json`. Metrics:
+
+| Metric | Result |
+|---|---|
+| Intents run | 40 |
+| Task success | **40/40 (100%)** |
+| Constraint violations | **0** |
+| Avg tool calls / turn | 5.03 |
+| Avg / p95 latency (local) | 35.2 ms / 61.7 ms |
+| Cost | $0 (deterministic planner, no LLM key) |
+| Wall clock | 1.6 s |
+
+These are local-loopback numbers with the deterministic planner, not hosted-service latency. No LLM key was available in the build environment; the optional LLM planner path is implemented but not included in these metrics.
+
+Unit/integration tests:
+
+```bash
+python -m pytest -q     # 22 passed
+```
+
+They cover auth isolation, the eval-token contract, diet/allergen/closed/budget guards, ETA, confirmation invalidation, lifecycle/cancel, injection sanitization and MCP tool schemas.
+
+## Optional LLM planner
+
+Default is a deterministic, zero-cost planner. To use an OpenAI-compatible model for *planning only*:
+
+```bash
+set GENIE_LLM_API_KEY=...
+set GENIE_LLM_BASE_URL=https://openrouter.ai/api/v1
+set GENIE_LLM_MODEL=openai/gpt-4o-mini
+```
+
+The model proposes a plan via a `submit_plan` tool call; execution still goes through the guarded MCP tools. On provider failure, the deterministic planner takes over. Catalogue text is not put in the LLM prompt.
+
+## Deployment
+
+- **Docker:** `docker build -t twiggy-genie . && docker run -p 8000:8000 -e PORT=8000 twiggy-genie`
+- **Render:** create a Web Service from `render.yaml` (or use `Procfile`: `web: uvicorn app.main:app --host 0.0.0.0 --port $PORT`).
+- **Railway/Fly:** buildpack/Python, start `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
+- Set `PORT` if the host requires it. SQLite lives at `TWIGGY_DB_PATH` (default `data/twiggy.db`; Docker uses `/app/data/twiggy.db`). Use a single instance/volume for local SQLite; multiple replicas need Postgres and a shared session/agent store.
+
+## Layout
+
+```
+app/        config, db, guards, commerce, sanitize, auth, schemas, mcp_server,
+            llm, agent, main
+web/        index.html, styles.css, app.js
+dataset/    supplied restaurants/dishes/intents (ids unchanged: R001, D0001, …)
+scripts/    eval.py, smoke_mcp.py, debug_chat.py, debug_tool.py
+tests/      conftest.py, test_guardrails.py, test_confirmation.py, test_api_and_mcp.py
+eval-results.json
+ARCHITECTURE.md
+```
+
+## Walkthrough talking points
+
+- **Why is the confirmation id in code?** Chat memory is untrusted and non-durable. The id is a server-issued capability bound to a user, a cart fingerprint, a total and a 600 s expiry in SQLite. Any client — web agent, Claude Desktop, raw MCP — must present it, and `place_order` re-checks the guardrails. The model can only *ask*; the server decides.
+- **How does the agent decide to ask vs act?** The planner returns an `action`: `clarify` when there is no actionable food detail, `order` for a concrete request (but this only builds a preview), `confirm` for an explicit “yes”, `edit` for follow-ups; hard rules force clarification above ₹2,000 or on a safety conflict. See `app/agent.py` and `app/guards.py`.
+- **One eval failure that was fixed:** intent 15 (“chicken biryani for two” in Delhi) failed because `search_restaurants` was filtered by cuisine `Biryani` in a city where the dataset has no Biryani restaurants. Fix: search the whole city with the same safety/price filters and match dish names via `EXISTS … dishes`, then choose the closest safe option. Earlier failures also exposed a FastMCP result-shape mismatch (`(content, structured)` tuple from `_tool_manager.call_tool`) and a false-positive eval that checked orders *after* the confirmation turn; both were corrected.
+
+## Limitations
+
+- Deterministic planner covers the supplied intents; free-form Hinglish/voice/group orders are not separately modelled (bonus items not claimed).
+- SQLite + in-process agent sessions are suitable for one instance; scale-out needs shared state.
+- Order status is simulated on a clock (10/25/45/70 s), not a real delivery integration.
+- Live tracking SSE polls every 2 s for at most 3 minutes.
