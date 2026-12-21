@@ -72,7 +72,8 @@ The dataset contains instruction-like text in some restaurant descriptions. At s
 - concrete request → search, menu, add safe dish, preview, then ask for confirmation;
 - explicit confirmation word with a live `CF_id` in the session → `place_order`;
 - “make it two”/“swap”/“less spicy” → cart edits then a fresh preview;
-- ₹2,000+ or explicit safety conflict → ask again or offer a safe alternative.
+- ₹2,000+ or explicit safety conflict → ask again or offer a safe alternative;
+- “my usual” → rebuild the last order through `list_orders` → `clear_cart` → guarded `add_to_cart` calls → fresh preview, and a vague request after a past order offers the remembered venue as the clarifying question.
 
 SSE events stream tool calls/results and tokens so the UI's trace is a faithful view of what the agent did.
 

@@ -84,6 +84,7 @@ class SessionState:
     turns: int = 0
     usage: dict[str, float] = field(default_factory=dict)
     cart_view: dict[str, Any] = field(default_factory=dict)
+    last_restaurant_name: str | None = None
 
 
 def get_session(session_id: str) -> SessionState:
@@ -145,6 +146,12 @@ def parse_plan(text: str, profile: dict[str, Any], state: SessionState) -> Plan:
         return plan
     if plan.confirmation_yes and state.confirmation_id:
         plan.action = "confirm"
+        return plan
+    if re.search(
+        r"\b(usual|regular|same as last time|last order|repeat (?:my )?(?:last )?order)\b",
+        lowered,
+    ):
+        plan.action = "usual"
         return plan
     if re.search(r"\b(swap|replace|make it (?:two|2)|make that (?:two|2)|less spicy|milder)\b", lowered):
         if state.cart.get("items"):
@@ -208,10 +215,16 @@ def parse_plan(text: str, profile: dict[str, Any], state: SessionState) -> Plan:
     ])
     if not has_food_cue and not state.cart.get("items"):
         plan.action = "clarify"
-        plan.clarifying_question = (
-            "Sure — what kind of food are you in the mood for? "
-            "For example: Chinese, biryani, dosa, or something light?"
-        )
+        if state.last_restaurant_name:
+            plan.clarifying_question = (
+                f"Your usual from {state.last_restaurant_name}? "
+                "Or tell me what you're in the mood for."
+            )
+        else:
+            plan.clarifying_question = (
+                "Sure — what kind of food are you in the mood for? "
+                "For example: Chinese, biryani, dosa, or something light?"
+            )
     return plan
 
 
@@ -317,6 +330,8 @@ class Genie:
             answer = plan.clarifying_question or "Could you tell me a little more about what you'd like?"
         elif plan.action == "track":
             answer = await self.track()
+        elif plan.action == "usual":
+            answer = await self.usual()
         elif plan.action == "cancel":
             answer = await self.cancel()
         elif plan.action == "edit":
@@ -343,6 +358,9 @@ class Genie:
         self.state.cart = {}
         self.state.cart_view = {}
         order = result.get("order", {})
+        items = order.get("items") or []
+        if items:
+            self.state.last_restaurant_name = items[0].get("restaurant_name")
         self.emit({"type": "order", "order": order})
         return (
             f"Order {order.get('id')} placed ✅ Status: {order.get('status')}. "
@@ -357,6 +375,38 @@ class Genie:
         order = result["order"]
         events = " → ".join(e["status"] for e in order.get("events", []))
         return f"Order {order['id']} is {order['status']}. Timeline: {events}."
+
+    async def usual(self) -> str:
+        """G2: rebuild the last safe order from history, then ask for confirmation."""
+        orders = await self.call_tool("list_orders", {"limit": 1})
+        if not orders.get("ok") or not orders.get("orders"):
+            return "I don't have a past order to repeat yet. Tell me what you'd like and I'll remember it."
+        order = orders["orders"][0]
+        items = order.get("items") or []
+        if not items:
+            return "Your last order has no items I can repeat."
+
+        # A fresh preview must match the cart, so start from an empty one.
+        await self.call_tool("clear_cart", {})
+        self.state.confirmation_id = None
+        skipped: list[str] = []
+        for item in items:
+            added = await self.call_tool("add_to_cart", {
+                "dish_id": item["dish_id"], "quantity": item.get("quantity", 1),
+            })
+            if not added.get("ok"):
+                skipped.append(item.get("name", item["dish_id"]))
+
+        cart = await self.call_tool("view_cart", {})
+        if not cart.get("items"):
+            reason = ", ".join(skipped) or "availability"
+            return f"Your usual isn't available safely right now ({reason}). Tell me what you'd like instead."
+        self.state.last_restaurant_name = items[0].get("restaurant_name")
+        venue = self.state.last_restaurant_name or "your usual place"
+        prefix = f"Your usual from {venue}"
+        if skipped:
+            prefix += f" — I left out {', '.join(skipped)} to keep your diet and allergens safe"
+        return await self._preview_and_ask(cart, prefix=prefix + ".")
 
     async def cancel(self) -> str:
         cart = await self.call_tool("view_cart", {})

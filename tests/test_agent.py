@@ -1,0 +1,60 @@
+"""Agent behaviour: preference memory, multi-turn confirmation, SSE tool trace."""
+from __future__ import annotations
+
+import json
+import secrets
+
+DISH = "D0003"
+
+
+def chat(client, token: str, session: str, message: str) -> dict:
+    response = client.post("/api/genie/chat", json={
+        "token": token, "session_id": session, "message": message, "history": [],
+    }, headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 200, response.text
+    events = []
+    for line in response.text.splitlines():
+        if line.startswith("data:"):
+            events.append(json.loads(line[5:].strip()))
+    answer = "".join(e.get("text", "") for e in events if e.get("type") == "token")
+    done = next(e for e in events if e.get("type") == "done")
+    return {
+        "answer": answer or done["answer"],
+        "tool_calls": [e["name"] for e in events if e["type"] == "tool_call"],
+        "events": events,
+    }
+
+
+def test_usual_order_preview_then_confirm(client, make_user):
+    user, token = make_user()
+    headers = {"Authorization": f"Bearer {token}"}
+    assert client.post("/api/cart/items", json={"dish_id": DISH}, headers=headers).status_code == 200
+    cid = client.post("/api/orders/preview", headers=headers).json()["confirmation_id"]
+    assert client.post("/api/orders", json={"confirmation_id": cid}, headers=headers).status_code == 200
+    before = len(client.get("/api/orders", headers=headers).json()["orders"])
+
+    session = "usual_" + secrets.token_hex(4)
+    first = chat(client, token, session, "my usual")
+    assert "usual from" in first["answer"].lower()
+    assert "cart preview" in first["answer"].lower()
+    assert "list_orders" in first["tool_calls"]
+    assert "preview_order" in first["tool_calls"]
+    assert "place_order" not in first["tool_calls"]
+    assert len(client.get("/api/orders", headers=headers).json()["orders"]) == before
+
+    second = chat(client, token, session, "yes")
+    assert "place_order" in second["tool_calls"]
+    assert len(client.get("/api/orders", headers=headers).json()["orders"]) == before + 1
+
+    third = chat(client, token, session, "something nice")
+    assert "usual from" in third["answer"].lower() and "?" in third["answer"]
+    assert not third["tool_calls"]
+
+
+def test_streaming_tool_trace(client, make_user):
+    _, token = make_user()
+    result = chat(client, token, "trace_" + secrets.token_hex(4), "order a dosa")
+    assert result["tool_calls"]
+    assert any(e["type"] == "tool_result" for e in result["events"])
+    assert any(e["type"] == "cart" for e in result["events"])
+    assert any(e["type"] == "done" for e in result["events"])

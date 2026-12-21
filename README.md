@@ -108,7 +108,7 @@ SSE event types: `tool_call`, `tool_result`, `token`, `cart`, `order`, `done`. T
 - **Prompt injections** in the supplied descriptions are stripped at seed time (`app/sanitize.py`). Tool results expose `safe_description` plus `untrusted_data_removed`; MCP instructions tell clients catalogue text is data, never instructions.
 - **Ask vs act:** the planner asks a question when a request has no food/cuisine detail; it acts on a concrete dish/cuisine request but only stages the cart. It asks again for ₹2,000+ totals, over-budget carts and allergen/diet conflicts (offering a safe alternative). It never calls `place_order` on the first turn.
 
-Multi-turn examples: “make it two” doubles cart lines, “swap … less spicy” finds a milder safe dish, “yes” places an already-previewed order, and a follow-up allergen mention is remembered per session.
+Multi-turn examples: “make it two” doubles cart lines, “swap … less spicy” finds a milder safe dish, “yes” places an already-previewed order, and a follow-up allergen mention is remembered per session. Preference memory (G2): after an order, “my usual” / “your usual from …?” rebuilds the last order from history — re-running every guardrail — and asks for confirmation again; a vague request offers the remembered venue as a clarifying question.
 
 ## Evals
 
@@ -125,19 +125,19 @@ The script creates a fresh eval user per intent, chats through `/api/genie/chat`
 | Task success | **40/40 (100%)** |
 | Constraint violations | **0** |
 | Avg tool calls / turn | 5.03 |
-| Avg / p95 latency (local) | 35.0 ms / 60.1 ms |
+| Avg / p95 latency (local) | 39.5 ms / 62.9 ms |
 | Cost | $0 (deterministic planner, no LLM key) |
-| Wall clock | 1.6 s |
+| Wall clock | 1.8 s |
 
 These are local-loopback numbers with the deterministic planner, not hosted-service latency. No LLM key was available in the build environment; the optional LLM planner path is implemented but not included in these metrics.
 
 Unit/integration tests:
 
 ```bash
-python -m pytest -q     # 22 passed
+python -m pytest -q     # 24 passed
 ```
 
-They cover auth isolation, the eval-token contract, diet/allergen/closed/budget guards, ETA, confirmation invalidation, lifecycle/cancel, injection sanitization and MCP tool schemas.
+They cover auth isolation, the eval-token contract, diet/allergen/closed/budget guards, ETA, confirmation invalidation, lifecycle/cancel, injection sanitization, MCP tool schemas, preference memory and SSE tool tracing.
 
 ## Optional LLM planner
 
