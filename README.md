@@ -59,7 +59,7 @@ Header: `Authorization: Bearer tg_...` on **every** request, including the long-
 A real-client smoke test is included:
 
 ```bash
-python scripts/smoke_mcp.py   # uses token.txt; edit TOKEN or regenerate it first
+python scripts/smoke_mcp.py   # creates its own eval token (TWIGGY_TOKEN overrides)
 ```
 
 ### Tools
@@ -125,7 +125,7 @@ The script creates a fresh eval user per intent, chats through `/api/genie/chat`
 | Task success | **40/40 (100%)** |
 | Constraint violations | **0** |
 | Avg tool calls / turn | 5.03 |
-| Avg / p95 latency (local) | 35.2 ms / 61.7 ms |
+| Avg / p95 latency (local) | 35.0 ms / 60.1 ms |
 | Cost | $0 (deterministic planner, no LLM key) |
 | Wall clock | 1.6 s |
 

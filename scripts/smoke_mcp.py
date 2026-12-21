@@ -1,18 +1,38 @@
-"""Manual smoke test: real MCP client over Streamable HTTP."""
+"""Manual smoke test: real MCP client over Streamable HTTP.
+
+Start the server on port 8765, then run this script. A fresh eval token is
+created automatically; set TWIGGY_TOKEN to reuse an existing one.
+"""
 import asyncio
 import json
-from pathlib import Path
+import os
+import urllib.request
 
 from mcp.client.session import ClientSession
 from mcp.client.streamable_http import streamablehttp_client
 
-BASE = "http://127.0.0.1:8765"
-TOKEN = Path(__file__).resolve().parent.parent.joinpath("token.txt").read_text().strip()
+BASE = os.getenv("TWIGGY_BASE_URL", "http://127.0.0.1:8765")
+
+
+def new_token() -> str:
+    token = os.getenv("TWIGGY_TOKEN")
+    if token:
+        return token
+    req = urllib.request.Request(
+        BASE + "/api/eval/token",
+        data=json.dumps({"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}).encode(),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=10) as response:
+        return json.load(response)["token"]
 
 
 async def main() -> None:
+    token = new_token()
+    print("token:", token[:12] + "...")
     async with streamablehttp_client(
-        BASE + "/mcp", headers={"Authorization": f"Bearer {TOKEN}"}
+        BASE + "/mcp", headers={"Authorization": f"Bearer {token}"}
     ) as (reader, writer, _):
         async with ClientSession(reader, writer) as session:
             init = await session.initialize()
