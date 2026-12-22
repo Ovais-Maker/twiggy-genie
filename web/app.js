@@ -1,28 +1,54 @@
 const $ = (id) => document.getElementById(id);
+const DEFAULT_PREFS = { diet: 'veg', allergens: ['peanut'], city: 'Bengaluru', budget: 500 };
 const state = {
   token: localStorage.getItem('twiggy_token') || '',
   sessionId: localStorage.getItem('twiggy_session') || ('s_' + Math.random().toString(36).slice(2)),
+  prefs: JSON.parse(localStorage.getItem('twiggy_prefs') || 'null') || DEFAULT_PREFS,
   messages: [],
   cart: null,
   orderSource: null,
   speak: false,
+  streamRetries: 0,
 };
 
 localStorage.setItem('twiggy_session', state.sessionId);
 $('tokenInput').value = state.token;
 
-function setToken(token) {
+function setToken(token, prefs) {
   state.token = token;
+  state.streamRetries = 0;
   localStorage.setItem('twiggy_token', token);
   $('tokenInput').value = token;
-  loadProfile();
-  startOrderStream();
+  if (prefs) {
+    state.prefs = prefs;
+    localStorage.setItem('twiggy_prefs', JSON.stringify(prefs));
+  }
+  if (token) { loadProfile(); startOrderStream(); }
 }
 
-async function api(path, options = {}) {
+// The free hosted instance uses ephemeral SQLite, so a saved token can become
+// invalid after a recycle. Mint a fresh eval user with the same preferences.
+async function mintEvalToken() {
+  const { token } = await fetch('/api/eval/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(state.prefs),
+  }).then(r => {
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.json();
+  });
+  setToken(token);
+  return token;
+}
+
+async function api(path, options = {}, retry = true) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
   if (state.token) headers.Authorization = `Bearer ${state.token}`;
   const res = await fetch(path, { ...options, headers });
+  if (res.status === 401 && retry) {
+    await mintEvalToken();
+    return api(path, options, false);
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.detail || data.error || `HTTP ${res.status}`);
   return data;
@@ -32,6 +58,8 @@ async function loadProfile() {
   if (!state.token) { $('profile').textContent = 'Set a token to load your profile.'; return; }
   try {
     const { profile } = await api('/api/profile');
+    state.prefs = { diet: profile.diet, allergens: profile.allergens || [], city: profile.city, budget: profile.budget };
+    localStorage.setItem('twiggy_prefs', JSON.stringify(state.prefs));
     $('profile').innerHTML = `<b>${escapeHtml(profile.name || 'User')}</b><br>${escapeHtml(profile.city)} · ${escapeHtml(profile.diet)}<br>Allergens: ${escapeHtml((profile.allergens || []).join(', ') || 'none')}<br>Budget: ₹${profile.budget}`;
   } catch (e) { $('profile').textContent = e.message; }
 }
@@ -75,17 +103,24 @@ function renderOrder(order) {
 }
 
 async function sendMessage(text) {
-  if (!state.token) { addMessage('assistant', 'Set a bearer token first (Test token or Sign up / Log in).'); return; }
   addMessage('user', text);
   const assistant = addMessage('assistant', '');
   $('messageInput').disabled = true;
   try {
-    const res = await fetch('/api/genie/chat', {
+    if (!state.token) await mintEvalToken();
+    const chatRequest = () => fetch('/api/genie/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.token}` },
       body: JSON.stringify({ session_id: state.sessionId, message: text, history: state.messages.slice(-8) }),
     });
-    if (!res.ok && res.status !== 200) throw new Error(`HTTP ${res.status}`);
+    let res = await chatRequest();
+    if (res.status === 401) {
+      // Stale token after a server recycle: recover automatically and retry.
+      await mintEvalToken();
+      res = await chatRequest();
+      assistant.textContent = 'Session expired — got a fresh token and retried.\n';
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
@@ -129,12 +164,23 @@ function startOrderStream() {
   if (!state.token) return;
   if (state.orderSource) state.orderSource.close();
   $('liveDot').classList.add('live');
-  state.orderSource = new EventSource(`/api/orders/stream?token=${encodeURIComponent(state.token)}`);
+  const token = state.token;
+  state.orderSource = new EventSource(`/api/orders/stream?token=${encodeURIComponent(token)}`);
   state.orderSource.onmessage = (e) => {
+    state.streamRetries = 0;
     const event = JSON.parse(e.data);
     if (event.type === 'order') renderOrder(event.order);
   };
-  state.orderSource.onerror = () => { $('liveDot').classList.remove('live'); };
+  state.orderSource.onerror = async () => {
+    $('liveDot').classList.remove('live');
+    if (state.orderSource) state.orderSource.close();
+    // EventSource does not expose 401 status; if our token was replaced or
+    // recycled, mint once and reopen the stream.
+    if (state.streamRetries < 1 && state.token === token) {
+      state.streamRetries += 1;
+      try { await mintEvalToken(); } catch (_) { /* offline */ }
+    }
+  };
 }
 
 $('chatForm').addEventListener('submit', e => {
@@ -183,8 +229,9 @@ $('testTokenBtn').addEventListener('click', async () => {
     const diet = prompt('Diet (veg / jain / eggetarian / nonveg):', 'veg') || 'veg';
     const allergens = (prompt('Allergens (comma separated):', 'peanut') || '').split(',').map(s => s.trim()).filter(Boolean);
     const city = prompt('City:', 'Bengaluru') || 'Bengaluru';
-    const { token } = await api('/api/eval/token', { method: 'POST', body: JSON.stringify({ diet, allergens, city, budget: 500 }) });
-    setToken(token);
+    const prefs = { diet, allergens, city, budget: 500 };
+    const { token } = await api('/api/eval/token', { method: 'POST', body: JSON.stringify(prefs) });
+    setToken(token, prefs);
   } catch (e) { alert(e.message); }
 });
 
@@ -207,3 +254,4 @@ $('loginSubmit').addEventListener('click', () => auth('/api/auth/login'));
 $('signupSubmit').addEventListener('click', () => auth('/api/auth/signup'));
 
 if (state.token) { loadProfile(); startOrderStream(); }
+else { mintEvalToken().catch(() => { $('profile').textContent = 'Offline — reload to connect.'; }); }

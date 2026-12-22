@@ -169,7 +169,7 @@ The model proposes a plan via a `submit_plan` tool call; execution still goes th
 - **Docker:** `docker build -t twiggy-genie . && docker run -p 8000:8000 -e PORT=8000 twiggy-genie`
 - **Render:** create a Web Service from `render.yaml` (or use `Procfile`: `web: uvicorn app.main:app --host 0.0.0.0 --port $PORT`).
 - **Railway/Fly:** buildpack/Python, start `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
-- Set `PORT` if the host requires it. SQLite lives at `TWIGGY_DB_PATH` (default `data/twiggy.db`; Docker uses `/app/data/twiggy.db`). Use a single instance/volume for local SQLite; multiple replicas need Postgres and a shared session/agent store.
+- Set `PORT` if the host requires it. SQLite lives at `TWIGGY_DB_PATH` (default `data/twiggy.db`; Docker uses `/app/data/twiggy.db`; `render.yaml` uses `/opt/render/project/src/data/twiggy.db`). Free cloud tiers have ephemeral filesystems, so the web UI detects an invalid (401) token after an instance recycle and mints a fresh eval token automatically. Use a single instance/volume for durable local SQLite; multiple replicas need Postgres and a shared session/agent store.
 
 ## Layout
 

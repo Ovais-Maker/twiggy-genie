@@ -9,5 +9,5 @@ services:
       - key: PYTHON_VERSION
         value: 3.13.0
       - key: TWIGGY_DB_PATH
-        value: /tmp/twiggy.db
+        value: /opt/render/project/src/data/twiggy.db
     healthCheckPath: /healthz
