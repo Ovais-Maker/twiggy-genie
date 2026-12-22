@@ -10,4 +10,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Ping Twiggy Genie health endpoint
-        run: curl -fsS https://twiggy-genie.onrender.com/healthz
+        run: curl -fsS https://twiggy-genie-rbmp.onrender.com/healthz
