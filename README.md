@@ -138,7 +138,7 @@ The script creates a fresh eval user per intent, chats through `/api/genie/chat`
 | Task success | **40/40 (100%)** |
 | Constraint violations | **0** |
 | Avg tool calls / turn | 5.03 |
-| Avg / p95 latency (local) | 29.9 ms / 45.2 ms |
+| Avg / p95 latency (local) | 31.0 ms / 47.1 ms |
 | Cost | $0 (deterministic planner, no LLM key) |
 | Wall clock | 1.5 s |
 
