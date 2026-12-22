@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Annotated
 
 from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import Field
 
 from . import commerce, db
@@ -28,6 +29,10 @@ def create_mcp_server() -> FastMCP:
         streamable_http_path="/mcp",
         json_response=False,
         stateless_http=False,
+        # FastMCP auto-enables localhost-only Host checks when host defaults to
+        # 127.0.0.1, which breaks remote clients on a public hostname (421).
+        # Access control is enforced by our bearer middleware on /mcp instead.
+        transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
     )
 
     @mcp.tool(structured_output=True)

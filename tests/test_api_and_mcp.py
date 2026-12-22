@@ -45,8 +45,27 @@ def test_cart_isolation(client, make_user):
     assert db.token_hash(alice_token) != db.token_hash(bob_token)
 
 
-def test_mcp_auth_middleware(client):
+def test_mcp_auth_middleware(client, make_user):
     assert client.post("/mcp", json={}).status_code in (400, 401)
+    _, token = make_user()
+    # Public hostnames must not be rejected by FastMCP's localhost-only DNS
+    # rebinding guard (which would return 421 Invalid Host header).
+    response = client.post(
+        "/mcp",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Host": "twiggy-genie.onrender.com",
+            "Accept": "application/json, text/event-stream",
+        },
+        json={
+            "jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": {
+                "protocolVersion": "2025-03-26", "capabilities": {},
+                "clientInfo": {"name": "probe", "version": "1"},
+            },
+        },
+    )
+    assert response.status_code == 200, response.text
 
 
 def test_required_mcp_tools_have_typed_schemas():

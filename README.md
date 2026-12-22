@@ -8,6 +8,8 @@ A food-ordering system with three pieces:
 
 Every side effect — from the web agent and from external MCP clients alike — goes through the same `app/commerce.py` functions. Safety is enforced in code, not by hoping the model behaves.
 
+**Live demo:** <https://twiggy-genie-rbmp.onrender.com> (web UI `/`, MCP `/mcp`, health `/healthz`). Free Render instances sleep after inactivity; `.github/workflows/keep-alive.yml` pings `/healthz` every 10 minutes.
+
 ## Setup
 
 Python 3.11+ (tested on 3.13). The dataset is bundled in `dataset/twiggy_genie_v1`, so no download or DB migration is needed — SQLite seeds itself on first boot.
@@ -47,7 +49,7 @@ The `/api/eval/token` contract accepts `diet` (`veg`, `jain`, `eggetarian`, `non
 
 ## Connect an MCP client
 
-Endpoint: `http://127.0.0.1:8000/mcp` (Streamable HTTP, not legacy SSE).
+Endpoint: `http://127.0.0.1:8000/mcp` locally, or `https://twiggy-genie-rbmp.onrender.com/mcp` hosted (Streamable HTTP, not legacy SSE).
 Header: `Authorization: Bearer tg_...` on **every** request, including the long-lived GET.
 
 **Claude Desktop / any MCP client config:**
@@ -207,7 +209,7 @@ ARCHITECTURE.md
 | G3 Live order tracking via SSE | Complete |
 | Bonus: Hinglish + voice in/out | Complete |
 | Bonus: group ordering, time/weather suggestions | Not implemented |
-| Live hosted URL | Pending deployment (Docker/Procfile/render.yaml ready) |
+| Live hosted URL | Live on Render (`https://twiggy-genie-rbmp.onrender.com`), keep-alive cron enabled |
 
 ## AI usage log
 
