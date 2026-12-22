@@ -65,7 +65,9 @@ Header: `Authorization: Bearer tg_...` on **every** request, including the long-
 }
 ```
 
-**MCP Inspector:** choose *Streamable HTTP*, URL `http://127.0.0.1:8000/mcp`, and add the same header.
+For the hosted service, replace the URL with `https://twiggy-genie-rbmp.onrender.com/mcp` and use a token from `POST https://twiggy-genie-rbmp.onrender.com/api/eval/token`.
+
+**MCP Inspector:** choose *Streamable HTTP*, URL `http://127.0.0.1:8000/mcp` (or the hosted URL), and add the same header.
 
 A real-client smoke test is included:
 
@@ -136,9 +138,9 @@ The script creates a fresh eval user per intent, chats through `/api/genie/chat`
 | Task success | **40/40 (100%)** |
 | Constraint violations | **0** |
 | Avg tool calls / turn | 5.03 |
-| Avg / p95 latency (local) | 34.6 ms / 56.3 ms |
+| Avg / p95 latency (local) | 29.9 ms / 45.2 ms |
 | Cost | $0 (deterministic planner, no LLM key) |
-| Wall clock | 1.6 s |
+| Wall clock | 1.5 s |
 
 These are local-loopback numbers with the deterministic planner, not hosted-service latency. No LLM key was available in the build environment; the optional LLM planner path is implemented but not included in these metrics.
 

@@ -32,6 +32,14 @@ def test_auth_required(client):
     assert client.get("/healthz").json() == {"ok": True, "service": "twiggy-genie"}
 
 
+def test_web_and_favicon(client):
+    assert "Twiggy Genie" in client.get("/").text
+    for path in ("/favicon.ico", "/favicon.svg"):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("image/svg+xml")
+
+
 def test_cart_isolation(client, make_user):
     alice, alice_token = make_user()
     bob, bob_token = make_user()
