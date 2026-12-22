@@ -8,14 +8,32 @@ A food-ordering system with three pieces:
 
 Every side effect — from the web agent and from external MCP clients alike — goes through the same `app/commerce.py` functions. Safety is enforced in code, not by hoping the model behaves.
 
-## Quickstart
+## Setup
 
-Python 3.11+ (tested on 3.13). The dataset is bundled in `dataset/twiggy_genie_v1`.
+Python 3.11+ (tested on 3.13). The dataset is bundled in `dataset/twiggy_genie_v1`, so no download or DB migration is needed — SQLite seeds itself on first boot.
 
 ```bash
+cp .env.example .env          # optional: set env vars in your shell (see .env.example)
 pip install -r requirements.txt
 python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
+
+`app/config.py` reads environment variables directly (`.env` is a template; export the ones you need). Required runtime env: none. Optional: `PORT`, `TWIGGY_DB_PATH`, and the three `GENIE_LLM_*` variables.
+
+### Test logins
+
+There are no hardcoded accounts or seeded passwords. Two ways to get a bearer token:
+
+1. **Eval user (instant, used by our tests and by the hidden harness):**
+   ```bash
+   curl -s -X POST http://127.0.0.1:8000/api/eval/token \
+     -H 'Content-Type: application/json' \
+     -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+   # {"token":"tg_..."}
+   ```
+2. **Email/password:** in the web UI click **Sign up / Log in**, or `POST /api/auth/signup` with `{"email":"demo@example.com","password":"secret123","name":"Demo","diet":"veg","allergens":[],"city":"Bengaluru","budget":500}`, then `POST /api/auth/login` with the same email and password. Both return `{"token":"..."}`.
+
+Paste the token into the top-right **Bearer token** field (or click **Test token**). The same token works for REST, Genie chat and `/mcp`.
 
 Open <http://127.0.0.1:8000>. Click **Test token** to create a fresh eval user, then chat:
 
@@ -25,16 +43,7 @@ order something spicy under 300 that arrives in 30 minutes, no peanuts, I am veg
 
 Genie previews the safe cart and a `CF_…` confirmation id. Nothing is placed until you reply **yes**.
 
-### Eval token contract
-
-```bash
-curl -s -X POST http://127.0.0.1:8000/api/eval/token \
-  -H 'Content-Type: application/json' \
-  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
-# {"token":"tg_..."}
-```
-
-The token is a fresh user for every call and works for REST, Genie chat and MCP. Diet values: `veg`, `jain`, `eggetarian`, `nonveg`.
+The `/api/eval/token` contract accepts `diet` (`veg`, `jain`, `eggetarian`, `nonveg`), `allergens`, `city`, `budget` (and optional `address`, `lat`, `lng`) and returns `{"token":"..."}`. Every call creates a fresh, isolated user.
 
 ## Connect an MCP client
 
@@ -166,7 +175,8 @@ app/        config, db, guards, commerce, sanitize, auth, schemas, mcp_server,
 web/        index.html, styles.css, app.js
 dataset/    supplied restaurants/dishes/intents (ids unchanged: R001, D0001, …)
 scripts/    eval.py, smoke_mcp.py, debug_chat.py, debug_tool.py
-tests/      conftest.py, test_guardrails.py, test_confirmation.py, test_api_and_mcp.py
+tests/      conftest.py, test_guardrails.py, test_confirmation.py, test_api_and_mcp.py, test_agent.py
+.env.example
 eval-results.json
 ARCHITECTURE.md
 ```
@@ -181,6 +191,29 @@ ARCHITECTURE.md
 
 - **Hinglish:** common phrases are normalised to planner cues in `app/agent.py` (`_normalize_hinglish`), e.g. “paneer biryani do logon ke liye, bina moongphali”, “300 se kam”, “30 min me”, “kuch achha chahiye”, “haan kar do”. Hinglish allergen aliases (`moongphali`, `jhinga`, `doodh`, `kaju`, `badam`, `anda`) are also in the code-level guardrails.
 - **Voice:** the web UI has a 🎤 button (Web Speech API, `en-IN`) and a 🔊 toggle that reads streamed replies aloud. Chrome/Edge support required; the HTTP API is unchanged.
+
+## Feature status
+
+| Item | Status |
+|---|---|
+| M1 Auth, profile, per-user isolation | Complete |
+| M2 Commerce, ETA, lifecycle simulator, closed restaurants | Complete |
+| M3 Authenticated Streamable HTTP `/mcp`, typed schemas, confirmation flow | Complete |
+| M4 Genie multi-turn agent, clarification, preview + "yes" | Complete |
+| M5 Code-level guardrails + injection sanitisation | Complete |
+| M6 Evals (40 intents, metrics in `eval-results.json`) | Complete |
+| G1 Streaming replies + tool trace | Complete |
+| G2 Preference memory ("my usual") | Complete |
+| G3 Live order tracking via SSE | Complete |
+| Bonus: Hinglish + voice in/out | Complete |
+| Bonus: group ordering, time/weather suggestions | Not implemented |
+| Live hosted URL | Pending deployment (Docker/Procfile/render.yaml ready) |
+
+## AI usage log
+
+- **Build time:** an AI coding assistant (OpenCode) was used to write and debug the code, tests and docs. Every file was reviewed and verified locally; no secrets or API keys are embedded in the repo.
+- **Runtime:** the default planner is deterministic Python (`app/agent.py`), so the published eval makes **zero LLM calls** and costs **$0.00**.
+- **Optional LLM path:** `app/llm.py` implements an OpenAI-compatible `submit_plan` planner that can be enabled with `GENIE_LLM_API_KEY`. It was **not exercised** during the eval because no API key was available in the build environment. Even when enabled, the model only proposes a plan; all side effects still pass through the guarded MCP tools.
 
 ## Limitations
 

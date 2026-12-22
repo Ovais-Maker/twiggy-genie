@@ -14,6 +14,18 @@ flowchart LR
   A -->|optional proposal| L[llm.py]
 ```
 
+## Data model (SQLite, WAL, foreign keys on)
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `users` | `id`, `email` (unique), `password_hash`, `password_salt`, `token_hash` (unique), `diet`, `allergens` (JSON), `city`, `address`, `lat`, `lng`, `budget` | Only SHA-256 of bearer tokens is stored; passwords use `scrypt` + per-user salt. |
+| `restaurants` | `id`, `city`, `cuisine`, `description`, `safe_description`, `injection_removed`, `lat`, `lng`, `rating`, `open_hours`, `is_open`, `price_band` | Seeded from `dataset/twiggy_genie_v1` with original IDs (`R001`…). Injection lines are stripped into `safe_description`. |
+| `dishes` | `id`, `restaurant_id` → `restaurants`, `veg_type`, `jain_friendly`, `spice_level`, `allergens` (JSON), `price`, `prep_minutes`, `rating` | Original IDs (`D0001`…). |
+| `cart_items` | (`user_id`, `dish_id`) PK, `quantity`, `confirmed`, `updated_at` | One active cart per user; `confirmed` marks lines covered by a preview. |
+| `confirmations` | `id` (`CF_…`), `user_id`, `cart_hash`, `total`, `created_at`, `expires_at`, `used_at` | Single-use capability bound to user + cart fingerprint + 600 s TTL. |
+| `orders` | `id`, `user_id`, `restaurant_id`, `items` (JSON snapshot), `total`, `status`, `address`, `confirmation_id`, stage timestamps | Snapshot of items at placement; immutable after placement except status/timestamps. |
+| `order_events` | `id`, `order_id` → `orders`, `status`, `at` | Append-only lifecycle history for `track_order` and SSE. |
+
 ## One business layer
 
 `app/commerce.py` is the only implementation of catalogue search, cart mutation, preview, place, tracking and cancellation. REST handlers and MCP tools are thin adapters. This is why a safety fix applies to the web agent and to external MCP clients at the same time.
@@ -87,3 +99,12 @@ SSE events stream tool calls/results and tokens so the UI's trace is a faithful 
 ## Evaluation
 
 `scripts/eval.py` reads `dataset/twiggy_genie_v1/intents.json`, provisions a user per intent, runs two turns where confirmation is expected, and checks cart contents, order state, refusal/clarification behaviour and injection resistance. It records tool calls, latency and token-based cost. `eval-results.json` is the generated report.
+
+## Trade-offs
+
+- **Deterministic planner vs. LLM-first:** the default planner is rule-based, so it is reproducible, $0, and cannot be steered by injected catalogue text. It covers the supplied 40 intents and Hinglish cues, but free-form phrasing outside those cues falls back to a clarifying question. The optional LLM planner adds flexibility at the cost of latency and money, while still executing only through guarded tools.
+- **SQLite + single process vs. Postgres:** zero setup and atomic transactions with WAL, ideal for one instance and the dataset size. Multi-replica hosting would need Postgres plus a shared session store and a distributed lock for confirmation redemption.
+- **In-process MCP tool calls for Genie vs. network hop:** Genie calls the same FastMCP tool manager directly with the user's ContextVar set, avoiding HTTP overhead while keeping one implementation. External MCP clients reach the identical tools over `/mcp`.
+- **Clock-driven order simulator vs. real delivery integration:** deterministic and fast for evals, but statuses are simulated (10/25/45/70 s) rather than tied to real kitchens/couriers.
+- **Prompt-injection stripping at seed time:** removes instruction-like lines before they ever reach an agent or external MCP client. Trade-off: a small amount of original description text is replaced with `safe_description`; `injection_removed` records when this happened.
+- **Streamable HTTP with server-side sessions vs. stateless HTTP:** required for real MCP client compatibility and server-to-client notifications; means a single long-lived session belongs to one process, which is fine behind one instance.
