@@ -322,6 +322,18 @@ def index() -> FileResponse:
     return FileResponse(WEB / "index.html")
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+@app.get("/favicon.svg", include_in_schema=False)
+def favicon():
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+        '<rect width="64" height="64" rx="14" fill="#e23744"/>'
+        '<text x="32" y="44" font-size="36" text-anchor="middle" '
+        'font-family="sans-serif" fill="white">✦</text></svg>'
+    )
+    return Response(content=svg, media_type="image/svg+xml")
+
+
 app.mount("/static", StaticFiles(directory=WEB), name="static")
 # Mounted last: /mcp is handled by the official Streamable HTTP transport.
 app.mount("/", mcp.streamable_http_app(), name="mcp")
