@@ -135,18 +135,39 @@ def _mentioned_allergens(text: str) -> set[str]:
 
 
 def _detect_quantity(text: str) -> int | None:
+    lowered = text.lower()
+    num = r"(\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|paanch|chhah)"
+    # Group/party phrasing: "for 3 people", "party of 6", "we are 5 people",
+    # "feed 4", "4 logon ke liye" (Hinglish). Avoid ETA-like "for 30 min".
+    group_patterns = [
+        rf"\b(?:for|feed|feeds|serve|serves|serving|party\s+of|table\s+for|we\s+are)\s+{num}\s*"
+        r"(?:people|persons?|log|logo|logon|guests?|folks?|diners?)?\b",
+        rf"\b{num}\s+(?:people|persons?|log|logo|logon|guests?|folks?|diners?)\b",
+    ]
+    for pattern in group_patterns:
+        m = re.search(pattern, lowered)
+        if not m:
+            continue
+        tail = lowered[m.end(): m.end() + 10]
+        if re.match(r"\s*(?:min|mins|minute|minutes|hr|hrs|hour|hours|km)\b", tail):
+            continue
+        token = m.group(1).lower()
+        qty = int(token) if token.isdigit() else WORD_NUMBERS.get(token)
+        if qty and 1 <= qty <= 20:
+            return qty
+
     patterns = [
-        r"\bfor\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b",
-        r"\b(ek|do|teen|char|paanch|chhah)\s+(?:log|logo|logon|vyakti|person|people)\b",
-        r"\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|paanch|chhah)\s+"
+        rf"\b{num}\s+"
         r"(?:[a-z]+\s+){0,2}?(?:biryanis?|biryani|biryanies|dosas?|dishes|items|"
-        r"portions|pieces|servings|curr(?:y|ies)|cakes?)\b",
+        r"portions|pieces|servings|curr(?:y|ies)?|cakes?|plates?|bowls?)\b",
     ]
     for pattern in patterns:
-        m = re.search(pattern, text, re.IGNORECASE)
+        m = re.search(pattern, lowered)
         if m:
             token = m.group(1).lower()
-            return int(token) if token.isdigit() else WORD_NUMBERS.get(token)
+            qty = int(token) if token.isdigit() else WORD_NUMBERS.get(token)
+            if qty and 1 <= qty <= 20:
+                return qty
     return None
 
 

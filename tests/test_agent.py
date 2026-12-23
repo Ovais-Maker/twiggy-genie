@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 import secrets
 
+from app import agent, commerce, db
+
 DISH = "D0003"
 
 
@@ -85,3 +87,31 @@ def test_hinglish_clarification_has_no_side_effects(client, make_user):
     result = chat(client, token, "hinglish_" + secrets.token_hex(4), "kuch achha chahiye")
     assert "?" in result["answer"]
     assert result["tool_calls"] == []
+
+
+def test_group_order_for_people_sets_quantity(client, make_user):
+    _, token = make_user(diet="veg", allergens=[], city="Bengaluru", budget=2000)
+    result = chat(client, token, "s-group", "veg biryani for 3 people")
+    cart = client.get("/api/cart", headers={"Authorization": f"Bearer {token}"}).json()
+    assert cart["items"]
+    assert cart["items"][0]["quantity"] == 3
+    assert cart["items"][0]["veg_type"] == "veg"
+    assert "CF_" in result["answer"]
+
+
+def test_group_order_hinglish_logon(client, make_user):
+    _, token = make_user(diet="nonveg", allergens=[], city="Delhi", budget=2000)
+    result = chat(client, token, "s-group-hi", "4 logon ke liye biryani")
+    cart = client.get("/api/cart", headers={"Authorization": f"Bearer {token}"}).json()
+    assert cart["items"]
+    assert cart["items"][0]["quantity"] == 4
+    assert "CF_" in result["answer"]
+
+
+def test_group_order_party_phrase(client, make_user):
+    _, token = make_user(diet="nonveg", allergens=[], city="Bengaluru", budget=5000)
+    result = chat(client, token, "s-group-party", "party of 5, chicken biryani")
+    cart = client.get("/api/cart", headers={"Authorization": f"Bearer {token}"}).json()
+    assert cart["items"]
+    assert cart["items"][0]["quantity"] == 5
+    assert "CF_" in result["answer"]

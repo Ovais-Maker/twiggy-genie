@@ -138,7 +138,7 @@ The script creates a fresh eval user per intent, chats through `/api/genie/chat`
 | Task success | **40/40 (100%)** |
 | Constraint violations | **0** |
 | Avg tool calls / turn | 5.03 |
-| Avg / p95 latency (local) | 31.0 ms / 47.1 ms |
+| Avg / p95 latency (local) | 31.7 ms / 48.5 ms |
 | Cost | $0 (deterministic planner, no LLM key) |
 | Wall clock | 1.5 s |
 
@@ -147,7 +147,7 @@ These are local-loopback numbers with the deterministic planner, not hosted-serv
 Unit/integration tests:
 
 ```bash
-python -m pytest -q     # 26 passed
+python -m pytest -q     # 30 passed
 ```
 
 They cover auth isolation, the eval-token contract, diet/allergen/closed/budget guards, ETA, confirmation invalidation, lifecycle/cancel, injection sanitization, MCP tool schemas, preference memory, Hinglish ordering and SSE tool tracing.
@@ -210,7 +210,8 @@ ARCHITECTURE.md
 | G2 Preference memory ("my usual") | Complete |
 | G3 Live order tracking via SSE | Complete |
 | Bonus: Hinglish + voice in/out | Complete |
-| Bonus: group ordering, time/weather suggestions | Not implemented |
+| Bonus: group-size ordering ("for N people", "party of N", Hinglish "N logon ke liye") | Complete |
+| Bonus: split-bill group orders, time/weather suggestions | Not implemented |
 | Live hosted URL | Live on Render (`https://twiggy-genie-rbmp.onrender.com`), keep-alive cron enabled |
 
 ## AI usage log
@@ -221,7 +222,7 @@ ARCHITECTURE.md
 
 ## Limitations
 
-- Deterministic planner covers the supplied intents; group orders are not modelled.
+- Deterministic planner covers the supplied intents and common group-size phrasing ("for N people", "party of N", Hinglish "N logon ke liye"); split-bill/multi-cart group orders and time/weather suggestions are not modelled.
 - SQLite + in-process agent sessions are suitable for one instance; scale-out needs shared state.
 - Order status is simulated on a clock (10/25/45/70 s), not a real delivery integration.
 - Live tracking SSE polls every 2 s for at most 3 minutes.
