@@ -35,6 +35,8 @@ There are no hardcoded accounts or seeded passwords. Two ways to get a bearer to
    ```
 2. **Email/password (required in the web UI):** click **Sign up** to create an account (or **Log in** if you already have one). Equivalent REST calls: `POST /api/auth/signup` with `{"email":"demo@example.com","password":"secret123","name":"Demo","diet":"veg","allergens":[],"city":"Bengaluru","budget":500}`, then `POST /api/auth/login` with the same email and password. Both return `{"token":"..."}`; `POST /api/auth/logout` revokes the active token. The same token works for REST, Genie chat and `/mcp`.
 
+3. **Optional Google sign-in:** set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (Google Cloud Console → OAuth client ID → Web application; authorized redirect URI `https://twiggy-genie-rbmp.onrender.com/api/auth/google/callback`). When both are present, `GET /api/auth/config` returns `{"google": true}` and **Continue with Google** appears in the auth gate and header. `/api/auth/google/start` runs the standard authorization-code flow with a signed-state cookie; `/api/auth/google/callback` exchanges the code with Google, checks the ID-token audience and verified email, creates or reuses the user, and returns the same `tg_…` bearer token via URL fragment. No Google secret is stored in this repo.
+
 Open <http://127.0.0.1:8000>. Until you sign up or log in, an auth gate blocks chat, menu browsing and ordering. After logging in, **Log out** appears beside your name in the header. Then chat:
 
 ```
@@ -138,7 +140,7 @@ The script creates a fresh eval user per intent, chats through `/api/genie/chat`
 | Task success | **40/40 (100%)** |
 | Constraint violations | **0** |
 | Avg tool calls / turn | 5.03 |
-| Avg / p95 latency (local) | 30.4 ms / 49.6 ms |
+| Avg / p95 latency (local) | 41.7 ms / 66.4 ms |
 | Cost | $0 (deterministic planner, no LLM key) |
 | Wall clock | 1.4 s |
 
@@ -202,7 +204,7 @@ ARCHITECTURE.md
 
 | Item | Status |
 |---|---|
-| M1 Auth (signup / login / logout), profile, per-user isolation, web auth gate | Complete |
+| M1 Auth (signup / login / logout, optional Google OAuth), profile, per-user isolation, web auth gate | Complete |
 | M2 Commerce, ETA, lifecycle simulator, closed restaurants | Complete |
 | M3 Authenticated Streamable HTTP `/mcp`, typed schemas, confirmation flow | Complete |
 | M4 Genie multi-turn agent, clarification, preview + "yes" | Complete |

@@ -3,15 +3,17 @@ from __future__ import annotations
 
 import asyncio
 import json
+import secrets
+import urllib.parse
 from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import agent, commerce, db
+from . import agent, commerce, db, google_auth
 from .auth import current_user_id, require_http_user, resolve_token, token_from_request
 from .config import CITY_CENTERS, DIETS, WEB
 from .mcp_server import create_mcp_server
@@ -124,6 +126,56 @@ def login(body: LoginRequest) -> dict[str, Any]:
 def logout(user: dict[str, Any] = Depends(require_http_user)) -> dict[str, Any]:
     db.revoke_token(str(user["id"]))
     return {"ok": True}
+
+
+@app.get("/api/auth/config")
+def auth_config() -> dict[str, Any]:
+    return {"google": google_auth.enabled()}
+
+
+@app.get("/api/auth/google/start")
+def google_start(request: Request):
+    if not google_auth.enabled():
+        raise HTTPException(503, "Google sign-in is not configured on this instance.")
+    state = secrets.token_urlsafe(24)
+    redirect_uri = google_auth.redirect_uri_for(request)
+    resp = RedirectResponse(google_auth.authorization_url(redirect_uri, state), status_code=302)
+    resp.set_cookie(
+        "tg_oauth_state", state, httponly=True, samesite="lax",
+        secure=request.url.scheme == "https", max_age=600,
+    )
+    return resp
+
+
+@app.get("/api/auth/google/callback")
+async def google_callback(request: Request):
+    if not google_auth.enabled():
+        raise HTTPException(503, "Google sign-in is not configured on this instance.")
+    state = request.query_params.get("state", "")
+    expected = request.cookies.get("tg_oauth_state", "")
+    code = request.query_params.get("code", "")
+    if not code or not state or not secrets.compare_digest(state, expected):
+        raise HTTPException(400, "Invalid Google OAuth state or missing code")
+    redirect_uri = google_auth.redirect_uri_for(request)
+    try:
+        info = await google_auth.exchange(code, redirect_uri)
+    except Exception as exc:
+        raise HTTPException(400, f"Google sign-in failed: {exc}") from exc
+    email = str(info["email"]).lower()
+    row = db.q1("SELECT * FROM users WHERE lower(email)=lower(?)", (email,))
+    if row:
+        uid = str(row["id"])
+    else:
+        user, _ = db.create_user(
+            email=email, name=str(info.get("name") or email.split("@")[0]),
+            password=None, diet="veg", allergens=[], city="Bengaluru",
+            address=None, budget=500,
+        )
+        uid = user["id"]
+    token = db.set_token(uid)
+    resp = RedirectResponse("/#google_token=" + urllib.parse.quote(token), status_code=302)
+    resp.delete_cookie("tg_oauth_state")
+    return resp
 
 
 @app.get("/api/profile")
