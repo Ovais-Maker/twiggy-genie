@@ -138,19 +138,20 @@ The script creates a fresh eval user per intent, chats through `/api/genie/chat`
 | Task success | **40/40 (100%)** |
 | Constraint violations | **0** |
 | Avg tool calls / turn | 5.03 |
-| Avg / p95 latency (local) | 31.7 ms / 48.5 ms |
+| Avg / p95 latency (local) | 28.2 ms / 46.7 ms |
 | Cost | $0 (deterministic planner, no LLM key) |
-| Wall clock | 1.5 s |
+| Wall clock | 1.4 s |
 
 These are local-loopback numbers with the deterministic planner, not hosted-service latency. No LLM key was available in the build environment; the optional LLM planner path is implemented but not included in these metrics.
 
 Unit/integration tests:
 
 ```bash
-python -m pytest -q     # 30 passed
+python -m pytest -q     # 37 passed
+python scripts/verify_live.py   # 36 live checks against the hosted URL
 ```
 
-They cover auth isolation, the eval-token contract, diet/allergen/closed/budget guards, ETA, confirmation invalidation, lifecycle/cancel, injection sanitization, MCP tool schemas, preference memory, Hinglish ordering and SSE tool tracing.
+They cover auth isolation, the eval-token contract, diet/allergen/closed/budget guards, ETA, confirmation invalidation and revalidation, lifecycle/cancel, injection sanitization, MCP tool schemas and auth binding, preference memory, Hinglish ordering and SSE tool tracing. `scripts/verify_live.py` checks every external surface of a deployed instance — health, web UI, REST, real MCP client, and Genie SSE preview-then-confirm (`--base` overrides the URL for local testing).
 
 ## Optional LLM planner
 
@@ -178,8 +179,9 @@ app/        config, db, guards, commerce, sanitize, auth, schemas, mcp_server,
             llm, agent, main
 web/        index.html, styles.css, app.js
 dataset/    supplied restaurants/dishes/intents (ids unchanged: R001, D0001, …)
-scripts/    eval.py, smoke_mcp.py, debug_chat.py, debug_tool.py
-tests/      conftest.py, test_guardrails.py, test_confirmation.py, test_api_and_mcp.py, test_agent.py
+scripts/    eval.py, smoke_mcp.py, verify_live.py, debug_chat.py, debug_tool.py
+tests/      conftest.py, test_guardrails.py, test_confirmation.py,
+            test_api_and_mcp.py, test_agent.py, test_adversarial.py
 .env.example
 eval-results.json
 ARCHITECTURE.md
