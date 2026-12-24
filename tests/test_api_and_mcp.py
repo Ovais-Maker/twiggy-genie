@@ -32,6 +32,22 @@ def test_auth_required(client):
     assert client.get("/healthz").json() == {"ok": True, "service": "twiggy-genie"}
 
 
+def test_signup_login_logout(client):
+    email = "logout-test@example.com"
+    signup = client.post("/api/auth/signup", json={
+        "email": email, "password": "secret123", "name": "Logout Tester",
+        "diet": "veg", "allergens": ["peanut"], "city": "Bengaluru",
+    })
+    assert signup.status_code == 200
+    token = signup.json()["token"]
+    assert client.get("/api/profile", headers={"Authorization": f"Bearer {token}"}).status_code == 200
+    assert client.post("/api/auth/logout", headers={"Authorization": f"Bearer {token}"}).json() == {"ok": True}
+    assert client.get("/api/profile", headers={"Authorization": f"Bearer {token}"}).status_code == 401
+    login = client.post("/api/auth/login", json={"email": email, "password": "secret123"})
+    assert login.status_code == 200
+    assert login.json()["token"].startswith("tg_")
+
+
 def test_web_and_favicon(client):
     assert "Twiggy Genie" in client.get("/").text
     for path in ("/favicon.ico", "/favicon.svg"):

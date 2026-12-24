@@ -290,6 +290,10 @@ def set_token(user_id: str) -> str:
     return token
 
 
+def revoke_token(user_id: str) -> None:
+    ex("UPDATE users SET token_hash=NULL WHERE id=?", (user_id,))
+
+
 def row_to_dish(row: sqlite3.Row) -> dict[str, Any]:
     d = dict(row)
     d["allergens"] = json.loads(d["allergens"])

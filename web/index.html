@@ -11,14 +11,27 @@
     <div class="brand"><span class="spark">✦</span> Twiggy <b>Genie</b></div>
     <div class="tagline">Order food by talking. Guardrails built in.</div>
     <div class="header-actions">
-      <input id="tokenInput" class="token-input" type="password" placeholder="Bearer token" />
-      <button id="testTokenBtn" class="btn ghost" title="Create a fresh eval user">Test token</button>
-      <button id="authBtn" class="btn ghost">Sign up / Log in</button>
+      <span id="authUser" class="auth-user" hidden></span>
+      <button id="logoutBtn" class="btn ghost" hidden>Log out</button>
+      <button id="loginBtn" class="btn ghost">Log in</button>
+      <button id="signupBtn" class="btn primary">Sign up</button>
     </div>
   </header>
 
   <main class="layout">
     <section class="chat-card">
+      <div id="authGate" class="auth-gate">
+        <div class="gate-icon">✦</div>
+        <h2>Sign up or log in to start ordering</h2>
+        <p class="muted">Your account saves your diet, allergies, city and budget, keeps your cart and orders private, and applies our safety guardrails to every order.</p>
+        <div class="gate-actions">
+          <button id="gateSignupBtn" class="btn primary">Create account / Sign up</button>
+          <button id="gateLoginBtn" class="btn ghost">Log in</button>
+        </div>
+        <p id="gateMessage" class="muted"></p>
+      </div>
+
+      <div id="appBody" hidden>
       <div class="chat-head">
         <div>
           <h1>What are you craving?</h1>
@@ -67,6 +80,7 @@
         <div id="menuNotice" class="muted"></div>
         <div id="menuList" class="menu-list"></div>
       </div>
+      </div>
     </section>
 
     <aside class="side">
@@ -81,23 +95,25 @@
       </section>
       <section class="panel profile-panel">
         <div class="panel-head"><h2>Profile</h2></div>
-        <div id="profile" class="muted">Set a token to load your profile.</div>
+        <div id="profile" class="muted">Log in to load your diet, allergies and budget.</div>
       </section>
     </aside>
   </main>
 
   <dialog id="authDialog">
-    <form id="authForm" method="dialog">
-      <h2>Sign up / Log in</h2>
-      <input id="authEmail" placeholder="you@example.com" required />
+    <form id="authForm">
+      <h2 id="authTitle">Create your account</h2>
+      <input id="authEmail" type="email" placeholder="you@example.com" required />
       <input id="authPassword" type="password" placeholder="Password (6+ chars)" required />
-      <input id="authName" placeholder="Your name" />
-      <select id="authDiet">
-        <option value="nonveg">non-veg</option><option value="veg">veg</option>
-        <option value="jain">jain</option><option value="eggetarian">eggetarian</option>
-      </select>
-      <input id="authCity" placeholder="City" value="Bengaluru" />
-      <input id="authAllergens" placeholder="Allergens, e.g. peanut,dairy" />
+      <div id="signupFields">
+        <input id="authName" placeholder="Your name" />
+        <select id="authDiet">
+          <option value="nonveg">non-veg</option><option value="veg">veg</option>
+          <option value="jain">jain</option><option value="eggetarian">eggetarian</option>
+        </select>
+        <input id="authCity" placeholder="City" value="Bengaluru" />
+        <input id="authAllergens" placeholder="Allergens, e.g. peanut,dairy" />
+      </div>
       <div class="dialog-actions">
         <button value="cancel" class="btn ghost">Close</button>
         <button type="button" id="loginSubmit" class="btn ghost">Log in</button>

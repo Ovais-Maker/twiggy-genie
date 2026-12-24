@@ -120,6 +120,12 @@ def login(body: LoginRequest) -> dict[str, Any]:
     return {"token": token, "profile": db.public_user(user)}
 
 
+@app.post("/api/auth/logout")
+def logout(user: dict[str, Any] = Depends(require_http_user)) -> dict[str, Any]:
+    db.revoke_token(str(user["id"]))
+    return {"ok": True}
+
+
 @app.get("/api/profile")
 def get_profile(user: dict[str, Any] = Depends(require_http_user)) -> dict[str, Any]:
     return {"ok": True, "profile": db.public_user(user)}

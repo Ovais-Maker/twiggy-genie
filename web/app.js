@@ -2,6 +2,7 @@ const $ = (id) => document.getElementById(id);
 const DEFAULT_PREFS = { diet: 'veg', allergens: ['peanut'], city: 'Bengaluru', budget: 500 };
 const state = {
   token: localStorage.getItem('twiggy_token') || '',
+  userName: localStorage.getItem('twiggy_user') || '',
   sessionId: localStorage.getItem('twiggy_session') || ('s_' + Math.random().toString(36).slice(2)),
   prefs: JSON.parse(localStorage.getItem('twiggy_prefs') || 'null') || DEFAULT_PREFS,
   messages: [],
@@ -11,62 +12,105 @@ const state = {
   restaurants: [],
   selectedRestaurant: null,
   speak: false,
-  streamRetries: 0,
+  authMode: 'signup',
 };
 
 localStorage.setItem('twiggy_session', state.sessionId);
-$('tokenInput').value = state.token;
 
-function setToken(token, prefs) {
+function updateAuthUI() {
+  const loggedIn = !!state.token;
+  $('authGate').hidden = loggedIn;
+  $('appBody').hidden = !loggedIn;
+  $('loginBtn').hidden = loggedIn;
+  $('signupBtn').hidden = loggedIn;
+  $('logoutBtn').hidden = !loggedIn;
+  $('authUser').hidden = !loggedIn;
+  $('authUser').textContent = state.userName;
+}
+
+function clearSession() {
+  state.token = '';
+  state.userName = '';
+  state.sessionId = 's_' + Math.random().toString(36).slice(2);
+  state.messages = [];
+  state.cart = null;
+  state.cartSignature = '';
+  state.confirmationId = null;
+  state.restaurants = [];
+  state.selectedRestaurant = null;
+  localStorage.removeItem('twiggy_token');
+  localStorage.removeItem('twiggy_user');
+  localStorage.removeItem('twiggy_prefs');
+  localStorage.setItem('twiggy_session', state.sessionId);
+  if (state.orderSource) { state.orderSource.close(); state.orderSource = null; }
+  $('liveDot').classList.remove('live');
+  $('messages').innerHTML = '<div class="bubble assistant welcome">Hi! I\'m Genie. Log in or sign up to start ordering — I\'ll check the menu, respect your diet and allergies, show you a cart preview, and only order after you say yes.</div>';
+  $('trace').innerHTML = '';
+  $('order').innerHTML = '<p class="muted">No active order yet.</p>';
+  $('cart').innerHTML = '<p class="muted">Your cart is empty.</p>';
+  $('cartCount').textContent = '0';
+  $('cartActions').hidden = true;
+  $('cartActions').innerHTML = '';
+  $('menuList').innerHTML = '';
+  $('profile').textContent = 'Log in to load your diet, allergies and budget.';
+  switchView('chat');
+  updateAuthUI();
+}
+
+function requireAuth(message = 'Please sign up or log in to start ordering.') {
+  if (state.token) return true;
+  $('gateMessage').textContent = message;
+  openAuth('signup');
+  return false;
+}
+
+function setToken(token, profile) {
   state.token = token;
-  state.streamRetries = 0;
+  if (profile) {
+    state.userName = profile.name || profile.email || 'Account';
+    state.prefs = { diet: profile.diet, allergens: profile.allergens || [], city: profile.city, budget: profile.budget };
+    localStorage.setItem('twiggy_user', state.userName);
+    localStorage.setItem('twiggy_prefs', JSON.stringify(state.prefs));
+  }
   localStorage.setItem('twiggy_token', token);
-  $('tokenInput').value = token;
-  if (prefs) {
-    state.prefs = prefs;
-    localStorage.setItem('twiggy_prefs', JSON.stringify(prefs));
-  }
-  if (token) {
-    loadProfile();
-    startOrderStream();
-    if (!$('menuView').hidden) loadRestaurants();
-  }
+  state.sessionId = 's_' + Math.random().toString(36).slice(2);
+  localStorage.setItem('twiggy_session', state.sessionId);
+  state.messages = [];
+  state.restaurants = [];
+  $('messages').innerHTML = '<div class="bubble assistant welcome">Hi! I\'m Genie. Tell me what you\'d like to eat — I\'ll check the menu, respect your diet and allergies, show you a cart preview, and only order after you say yes.</div>';
+  $('trace').innerHTML = '';
+  $('gateMessage').textContent = '';
+  updateAuthUI();
+  loadProfile();
+  startOrderStream();
+  if (!$('menuView').hidden) loadRestaurants();
 }
 
-// The free hosted instance uses ephemeral SQLite, so a saved token can become
-// invalid after a recycle. Mint a fresh eval user with the same preferences.
-async function mintEvalToken() {
-  const { token } = await fetch('/api/eval/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(state.prefs),
-  }).then(r => {
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    return r.json();
-  });
-  setToken(token);
-  return token;
-}
-
-async function api(path, options = {}, retry = true) {
+async function api(path, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
-  if (state.token) headers.Authorization = `Bearer ${state.token}`;
-  const res = await fetch(path, { ...options, headers });
-  if (res.status === 401 && retry) {
-    await mintEvalToken();
-    return api(path, options, false);
+  if (state.token && !['/api/auth/login', '/api/auth/signup'].includes(path)) {
+    headers.Authorization = `Bearer ${state.token}`;
   }
+  const res = await fetch(path, { ...options, headers });
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && headers.Authorization) {
+    clearSession();
+    $('gateMessage').textContent = 'Your session expired — please log in again.';
+    throw new Error('Session expired — please log in again.');
+  }
   if (!res.ok) throw new Error(data.detail || data.error || `HTTP ${res.status}`);
   return data;
 }
 
 async function loadProfile() {
-  if (!state.token) { $('profile').textContent = 'Set a token to load your profile.'; return; }
+  if (!state.token) return;
   try {
     const { profile } = await api('/api/profile');
+    state.userName = profile.name || profile.email || 'Account';
+    localStorage.setItem('twiggy_user', state.userName);
     state.prefs = { diet: profile.diet, allergens: profile.allergens || [], city: profile.city, budget: profile.budget };
     localStorage.setItem('twiggy_prefs', JSON.stringify(state.prefs));
+    $('authUser').textContent = state.userName;
     $('profile').innerHTML = `<b>${escapeHtml(profile.name || 'User')}</b><br>${escapeHtml(profile.city)} · ${escapeHtml(profile.diet)}<br>Allergens: ${escapeHtml((profile.allergens || []).join(', ') || 'none')}<br>Budget: ₹${profile.budget}`;
   } catch (e) { $('profile').textContent = e.message; }
 }
@@ -144,6 +188,7 @@ function renderCart(cart) {
 }
 
 async function previewDirectOrder() {
+  if (!requireAuth()) return;
   try {
     const preview = await api('/api/orders/preview', { method: 'POST' });
     if (preview.ok === false) { renderCartActions(preview.message || preview.code, true); return; }
@@ -153,7 +198,7 @@ async function previewDirectOrder() {
 }
 
 async function placeDirectOrder() {
-  if (!state.confirmationId) return;
+  if (!requireAuth() || !state.confirmationId) return;
   try {
     const placed = await api('/api/orders', {
       method: 'POST', body: JSON.stringify({ confirmation_id: state.confirmationId }),
@@ -217,6 +262,7 @@ async function loadMenu(restaurantId) {
 }
 
 async function addDish(dishId) {
+  if (!requireAuth()) return;
   try {
     const cart = await api('/api/cart/items', { method: 'POST', body: JSON.stringify({ dish_id: dishId }) });
     if (cart.ok === false) { $('menuNotice').textContent = cart.message || cart.code; return; }
@@ -234,22 +280,20 @@ function renderOrder(order) {
 }
 
 async function sendMessage(text) {
+  if (!requireAuth()) return;
   addMessage('user', text);
   const assistant = addMessage('assistant', '');
   $('messageInput').disabled = true;
   try {
-    if (!state.token) await mintEvalToken();
-    const chatRequest = () => fetch('/api/genie/chat', {
+    const res = await fetch('/api/genie/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.token}` },
       body: JSON.stringify({ session_id: state.sessionId, message: text, history: state.messages.slice(-8) }),
     });
-    let res = await chatRequest();
     if (res.status === 401) {
-      // Stale token after a server recycle: recover automatically and retry.
-      await mintEvalToken();
-      res = await chatRequest();
-      assistant.textContent = 'Session expired — got a fresh token and retried.\n';
+      clearSession();
+      $('gateMessage').textContent = 'Your session expired — please log in again.';
+      throw new Error('Session expired — please log in again.');
     }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const reader = res.body.getReader();
@@ -294,21 +338,19 @@ function startOrderStream() {
   if (state.orderSource) state.orderSource.close();
   $('liveDot').classList.add('live');
   const token = state.token;
-  state.orderSource = new EventSource(`/api/orders/stream?token=${encodeURIComponent(token)}`);
-  state.orderSource.onmessage = (e) => {
-    state.streamRetries = 0;
+  const es = new EventSource(`/api/orders/stream?token=${encodeURIComponent(token)}`);
+  state.orderSource = es;
+  es.onopen = () => $('liveDot').classList.add('live');
+  es.onmessage = (e) => {
     const event = JSON.parse(e.data);
     if (event.type === 'order') renderOrder(event.order);
   };
-  state.orderSource.onerror = async () => {
+  es.onerror = async () => {
     $('liveDot').classList.remove('live');
-    if (state.orderSource) state.orderSource.close();
-    // EventSource does not expose 401 status; if our token was replaced or
-    // recycled, mint once and reopen the stream.
-    if (state.streamRetries < 1 && state.token === token) {
-      state.streamRetries += 1;
-      try { await mintEvalToken(); } catch (_) { /* offline */ }
-    }
+    if (state.orderSource !== es || state.token !== token) return;
+    // Normal stream timeout reconnects automatically; verify the token on error
+    // so a recycled server session logs the user out instead of spinning on 401.
+    try { await api('/api/profile'); } catch (_) { /* 401 handled by api() */ }
   };
 }
 
@@ -391,35 +433,52 @@ $('newChatBtn').addEventListener('click', () => {
   $('messages').innerHTML = '';
   $('trace').innerHTML = '';
 });
-$('tokenInput').addEventListener('change', e => setToken(e.target.value.trim()));
-$('testTokenBtn').addEventListener('click', async () => {
-  try {
-    const diet = prompt('Diet (veg / jain / eggetarian / nonveg):', 'veg') || 'veg';
-    const allergens = (prompt('Allergens (comma separated):', 'peanut') || '').split(',').map(s => s.trim()).filter(Boolean);
-    const city = prompt('City:', 'Bengaluru') || 'Bengaluru';
-    const prefs = { diet, allergens, city, budget: 500 };
-    const { token } = await api('/api/eval/token', { method: 'POST', body: JSON.stringify(prefs) });
-    setToken(token, prefs);
-  } catch (e) { alert(e.message); }
-});
+function openAuth(mode) {
+  state.authMode = mode;
+  $('authTitle').textContent = mode === 'signup' ? 'Create your account' : 'Welcome back — log in';
+  $('signupFields').hidden = mode !== 'signup';
+  $('authMessage').textContent = '';
+  $('authDialog').showModal();
+  $('authEmail').focus();
+}
 
-$('authBtn').addEventListener('click', () => $('authDialog').showModal());
-async function auth(path) {
-  const allergens = $('authAllergens').value.split(',').map(s => s.trim()).filter(Boolean);
-  const body = {
-    email: $('authEmail').value, password: $('authPassword').value,
-    name: $('authName').value || undefined, diet: $('authDiet').value,
-    city: $('authCity').value, allergens,
-  };
+async function auth() {
+  const email = $('authEmail').value.trim();
+  const password = $('authPassword').value;
+  const body = state.authMode === 'signup'
+    ? {
+        email, password,
+        name: $('authName').value.trim() || undefined,
+        diet: $('authDiet').value,
+        city: $('authCity').value.trim() || 'Bengaluru',
+        allergens: $('authAllergens').value.split(',').map(s => s.trim()).filter(Boolean),
+      }
+    : { email, password };
   try {
+    const path = state.authMode === 'signup' ? '/api/auth/signup' : '/api/auth/login';
     const data = await api(path, { method: 'POST', body: JSON.stringify(body) });
-    setToken(data.token);
-    $('authMessage').textContent = 'Done — token loaded.';
-    setTimeout(() => $('authDialog').close(), 500);
+    $('authPassword').value = '';
+    setToken(data.token, data.profile);
+    $('authDialog').close();
   } catch (e) { $('authMessage').textContent = e.message; }
 }
-$('loginSubmit').addEventListener('click', () => auth('/api/auth/login'));
-$('signupSubmit').addEventListener('click', () => auth('/api/auth/signup'));
 
+async function logout() {
+  try { if (state.token) await api('/api/auth/logout', { method: 'POST' }); }
+  catch (_) { /* revoke locally even if offline */ }
+  $('authPassword').value = '';
+  clearSession();
+  $('gateMessage').textContent = 'You are logged out. Log in or sign up to order again.';
+}
+
+$('loginBtn').addEventListener('click', () => openAuth('login'));
+$('signupBtn').addEventListener('click', () => openAuth('signup'));
+$('gateLoginBtn').addEventListener('click', () => openAuth('login'));
+$('gateSignupBtn').addEventListener('click', () => openAuth('signup'));
+$('logoutBtn').addEventListener('click', logout);
+$('authForm').addEventListener('submit', e => { e.preventDefault(); auth(); });
+$('loginSubmit').addEventListener('click', () => { state.authMode = 'login'; auth(); });
+$('signupSubmit').addEventListener('click', () => { state.authMode = 'signup'; auth(); });
+
+updateAuthUI();
 if (state.token) { loadProfile(); startOrderStream(); }
-else { mintEvalToken().catch(() => { $('profile').textContent = 'Offline — reload to connect.'; }); }

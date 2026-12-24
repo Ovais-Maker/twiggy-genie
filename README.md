@@ -33,11 +33,9 @@ There are no hardcoded accounts or seeded passwords. Two ways to get a bearer to
      -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
    # {"token":"tg_..."}
    ```
-2. **Email/password:** in the web UI click **Sign up / Log in**, or `POST /api/auth/signup` with `{"email":"demo@example.com","password":"secret123","name":"Demo","diet":"veg","allergens":[],"city":"Bengaluru","budget":500}`, then `POST /api/auth/login` with the same email and password. Both return `{"token":"..."}`.
+2. **Email/password (required in the web UI):** click **Sign up** to create an account (or **Log in** if you already have one). Equivalent REST calls: `POST /api/auth/signup` with `{"email":"demo@example.com","password":"secret123","name":"Demo","diet":"veg","allergens":[],"city":"Bengaluru","budget":500}`, then `POST /api/auth/login` with the same email and password. Both return `{"token":"..."}`; `POST /api/auth/logout` revokes the active token. The same token works for REST, Genie chat and `/mcp`.
 
-Paste the token into the top-right **Bearer token** field (or click **Test token**). The same token works for REST, Genie chat and `/mcp`.
-
-Open <http://127.0.0.1:8000>. Click **Test token** to create a fresh eval user, then chat:
+Open <http://127.0.0.1:8000>. Until you sign up or log in, an auth gate blocks chat, menu browsing and ordering. After logging in, **Log out** appears beside your name in the header. Then chat:
 
 ```
 order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian
@@ -204,7 +202,7 @@ ARCHITECTURE.md
 
 | Item | Status |
 |---|---|
-| M1 Auth, profile, per-user isolation | Complete |
+| M1 Auth (signup / login / logout), profile, per-user isolation, web auth gate | Complete |
 | M2 Commerce, ETA, lifecycle simulator, closed restaurants | Complete |
 | M3 Authenticated Streamable HTTP `/mcp`, typed schemas, confirmation flow | Complete |
 | M4 Genie multi-turn agent, clarification, preview + "yes" | Complete |
