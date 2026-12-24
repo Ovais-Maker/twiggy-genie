@@ -474,6 +474,13 @@ async function logout() {
   $('gateMessage').textContent = 'You are logged out. Log in or sign up to order again.';
 }
 
+function closeAuth() {
+  $('authDialog').close();
+  $('authMessage').textContent = '';
+}
+$('authCloseBtn').addEventListener('click', closeAuth);
+$('authCancelBtn').addEventListener('click', closeAuth);
+$('authDialog').addEventListener('click', e => { if (e.target === $('authDialog')) closeAuth(); });
 $('loginBtn').addEventListener('click', () => openAuth('login'));
 $('signupBtn').addEventListener('click', () => openAuth('signup'));
 $('gateLoginBtn').addEventListener('click', () => openAuth('login'));

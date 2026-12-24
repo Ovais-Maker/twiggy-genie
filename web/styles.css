@@ -23,8 +23,10 @@ input:focus, select:focus { outline: 1px solid var(--accent); }
 .auth-gate h2 { margin: 0; font-size: 24px; }
 .auth-gate p { max-width: 460px; margin: 0; line-height: 1.5; }
 .gate-actions { display: flex; gap: 10px; margin-top: 10px; }
-dialog { background: #161b22; color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 22px; width: min(380px, 92vw); }
+dialog { position: relative; background: #161b22; color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 22px; width: min(380px, 92vw); }
 dialog::backdrop { background: #000a; }
+.dialog-x { position: absolute; top: 8px; right: 10px; background: none; border: none; color: var(--muted); font-size: 18px; line-height: 1; padding: 6px 8px; cursor: pointer; }
+.dialog-x:hover { color: var(--text); }
 dialog h2 { margin: 0 0 14px; font-size: 19px; }
 dialog input, dialog select { width: 100%; margin-bottom: 10px; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #1a0d06; font-weight: 700; }

@@ -103,6 +103,7 @@
   </main>
 
   <dialog id="authDialog">
+    <button type="button" id="authCloseBtn" class="dialog-x" aria-label="Close sign-in dialog" title="Close (✕)">✕</button>
     <form id="authForm">
       <h2 id="authTitle">Create your account</h2>
       <input id="authEmail" type="email" placeholder="you@example.com" required />
@@ -117,7 +118,7 @@
         <input id="authAllergens" placeholder="Allergens, e.g. peanut,dairy" />
       </div>
       <div class="dialog-actions">
-        <button value="cancel" class="btn ghost">Close</button>
+        <button type="button" id="authCancelBtn" class="btn ghost">Cancel</button>
         <button type="button" id="loginSubmit" class="btn ghost">Log in</button>
         <button type="button" id="signupSubmit" class="btn primary">Sign up</button>
       </div>
