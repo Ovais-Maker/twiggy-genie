@@ -13,7 +13,6 @@ const state = {
   selectedRestaurant: null,
   speak: false,
   authMode: 'signup',
-  googleEnabled: false,
 };
 
 localStorage.setItem('twiggy_session', state.sessionId);
@@ -27,8 +26,6 @@ function updateAuthUI() {
   $('logoutBtn').hidden = !loggedIn;
   $('authUser').hidden = !loggedIn;
   $('authUser').textContent = state.userName;
-  $('googleBtn').hidden = loggedIn || !state.googleEnabled;
-  $('gateGoogleBtn').hidden = loggedIn || !state.googleEnabled;
 }
 
 function clearSession() {
@@ -490,30 +487,5 @@ $('authForm').addEventListener('submit', e => { e.preventDefault(); auth(); });
 $('loginSubmit').addEventListener('click', () => { state.authMode = 'login'; auth(); });
 $('signupSubmit').addEventListener('click', () => { state.authMode = 'signup'; auth(); });
 
-const startGoogleAuth = () => { location.href = '/api/auth/google/start'; };
-$('googleBtn').addEventListener('click', startGoogleAuth);
-$('gateGoogleBtn').addEventListener('click', startGoogleAuth);
-
-async function finishGoogleLogin() {
-  const m = location.hash.match(/google_token=([^&]+)/);
-  if (!m) return;
-  const token = decodeURIComponent(m[1]);
-  history.replaceState(null, '', location.pathname + location.search);
-  try {
-    const res = await fetch('/api/profile', { headers: { Authorization: `Bearer ${token}` } });
-    if (!res.ok) throw new Error('Google sign-in token was rejected');
-    const { profile } = await res.json();
-    setToken(token, profile);
-  } catch (e) { $('gateMessage').textContent = e.message; }
-}
-
-async function loadAuthConfig() {
-  try { state.googleEnabled = !!(await fetch('/api/auth/config').then(r => r.json())).google; }
-  catch (_) { state.googleEnabled = false; }
-  updateAuthUI();
-}
-
-loadAuthConfig();
-finishGoogleLogin();
 updateAuthUI();
 if (state.token) { loadProfile(); startOrderStream(); }
