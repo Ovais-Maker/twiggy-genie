@@ -24,30 +24,48 @@
           <h1>What are you craving?</h1>
           <p class="muted">Try: “order something spicy under ₹300 in 30 min, no peanuts, I'm veg”</p>
         </div>
-        <button id="newChatBtn" class="btn ghost small">New chat</button>
-      </div>
-
-      <div id="messages" class="messages" aria-live="polite">
-        <div class="bubble assistant welcome">
-          Hi! I'm Genie. Tell me what you'd like to eat — I'll check the menu, respect your diet and
-          allergies, show you a cart preview, and only order after you say yes.
+        <div class="head-buttons">
+          <button id="menuBtn" class="btn ghost small">Browse menu</button>
+          <button id="newChatBtn" class="btn ghost small">New chat</button>
         </div>
       </div>
 
-      <div id="trace" class="trace"></div>
+      <div id="chatView">
+        <div id="messages" class="messages" aria-live="polite">
+          <div class="bubble assistant welcome">
+            Hi! I'm Genie. Tell me what you'd like to eat — I'll check the menu, respect your diet and
+            allergies, show you a cart preview, and only order after you say yes.
+          </div>
+        </div>
 
-      <form id="chatForm" class="composer">
-        <input id="messageInput" autocomplete="off" placeholder="Message Genie… (Hinglish chalega)" />
-        <button id="micBtn" class="btn ghost" type="button" title="Speak your order (voice)">🎤</button>
-        <button id="speakBtn" class="btn ghost" type="button" title="Read replies aloud">🔊</button>
-        <button class="btn primary" type="submit">Send</button>
-      </form>
-      <div class="quick">
-        <button class="chip">something spicy under ₹300 in 30 min</button>
-        <button class="chip">jain food, gluten free</button>
-        <button class="chip">chicken biryani for two</button>
-        <button class="chip">party of 4, order something spicy and veg under 300</button>
-        <button class="chip">make it two</button>
+        <div id="trace" class="trace"></div>
+
+        <form id="chatForm" class="composer">
+          <input id="messageInput" autocomplete="off" placeholder="Message Genie… (Hinglish chalega)" />
+          <button id="micBtn" class="btn ghost" type="button" title="Speak your order (voice)">🎤</button>
+          <button id="speakBtn" class="btn ghost" type="button" title="Read replies aloud">🔊</button>
+          <button class="btn primary" type="submit">Send</button>
+        </form>
+        <div class="quick">
+          <button class="chip">something spicy under ₹300 in 30 min</button>
+          <button class="chip">jain food, gluten free</button>
+          <button class="chip">chicken biryani for two</button>
+          <button class="chip">party of 4, order something spicy and veg under 300</button>
+          <button class="chip">make it two</button>
+        </div>
+      </div>
+
+      <div id="menuView" class="menu-view" hidden>
+        <div class="menu-head">
+          <div>
+            <h2>Restaurants &amp; menu</h2>
+            <p class="muted">Catalogue prices in rupees. Your diet, allergy and budget guards apply to every Add.</p>
+          </div>
+          <button id="backToChatBtn" class="btn ghost small">Back to chat</button>
+        </div>
+        <div id="restaurantList" class="restaurant-list"></div>
+        <div id="menuNotice" class="muted"></div>
+        <div id="menuList" class="menu-list"></div>
       </div>
     </section>
 
@@ -55,6 +73,7 @@
       <section class="panel">
         <div class="panel-head"><h2>Live cart</h2><span id="cartCount" class="pill">0</span></div>
         <div id="cart" class="cart"><p class="muted">Your cart is empty.</p></div>
+        <div id="cartActions" class="cart-actions" hidden></div>
       </section>
       <section class="panel">
         <div class="panel-head"><h2>Order tracking</h2><span id="liveDot" class="dot"></span></div>

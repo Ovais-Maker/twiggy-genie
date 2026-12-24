@@ -23,6 +23,29 @@ input:focus, select:focus { outline: 1px solid var(--accent); }
 .chat-card { display: flex; flex-direction: column; min-height: calc(100vh - 110px); overflow: hidden; }
 .chat-head { display: flex; justify-content: space-between; align-items: start; padding: 18px 20px; border-bottom: 1px solid var(--line); }
 .chat-head h1 { margin: 0 0 4px; font-size: 20px; }
+.head-buttons { display: flex; gap: 8px; }
+.menu-view { flex: 1; overflow-y: auto; padding: 16px 20px 22px; }
+.menu-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; margin-bottom: 14px; }
+.menu-head h2 { margin: 0 0 4px; font-size: 17px; }
+.restaurant-list { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; }
+.restaurant-card { flex: 0 0 200px; text-align: left; background: #1b232d; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; color: var(--text); cursor: pointer; font: inherit; }
+.restaurant-card:hover, .restaurant-card.active { border-color: var(--accent); background: #242c36; }
+.restaurant-card b { display: block; font-size: 13px; margin-bottom: 3px; }
+.restaurant-card .meta { font-size: 11px; color: var(--muted); }
+.menu-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.dish-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #1b232d; font-size: 13px; }
+.dish-row .dish-name { flex: 1; }
+.dish-row .dish-meta { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; }
+.dish-row .price { font-weight: 700; }
+.badge { display: inline-block; font-size: 10px; padding: 1px 5px; border-radius: 4px; margin-right: 5px; background: #23321d; color: #9be08a; }
+.badge.nonveg { background: #3b1e22; color: #ff9c9c; }
+.badge.egg { background: #3b311e; color: #ffd88a; }
+.cart-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.cart-actions .btn { flex: 1; }
+.cart-actions .status { width: 100%; font-size: 12px; color: var(--accent2); }
+.cart-actions .status.err { color: #f85149; }
+.cart-item .remove { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 12px; margin-left: 8px; }
+.cart-item .remove:hover { color: #f85149; }
 .muted { color: var(--muted); font-size: 13px; margin: 0; }
 .messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
 .bubble { max-width: 82%; padding: 12px 15px; border-radius: 12px; white-space: pre-wrap; line-height: 1.5; font-size: 14px; }

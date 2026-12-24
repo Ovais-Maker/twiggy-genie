@@ -4,7 +4,7 @@ A food-ordering system with three pieces:
 
 1. **Twiggy Commerce API** — FastAPI + SQLite over the supplied catalogue (120 restaurants, 3,000 dishes).
 2. **Twiggy MCP server** — remote Streamable HTTP MCP at `/mcp`, bearer-authenticated, typed tools.
-3. **Genie web agent** — streaming chat UI at `/` with tool trace, live cart and order tracking.
+3. **Genie web agent** — streaming chat UI at `/` with tool trace, a customer menu browser, live cart and order tracking.
 
 Every side effect — from the web agent and from external MCP clients alike — goes through the same `app/commerce.py` functions. Safety is enforced in code, not by hoping the model behaves.
 
@@ -44,6 +44,8 @@ order something spicy under 300 that arrives in 30 minutes, no peanuts, I am veg
 ```
 
 Genie previews the safe cart and a `CF_…` confirmation id. Nothing is placed until you reply **yes**.
+
+Prefer browsing? Click **Browse menu** to see open restaurants, dish prices, spice/allergen/ETA details and safe-for-profile badges, add dishes straight to the cart, then use **Preview order → Place order** in the cart panel. Unsafe dishes are disabled, and every add/preview/place still goes through the same in-code guardrails and confirmation-id flow.
 
 The `/api/eval/token` contract accepts `diet` (`veg`, `jain`, `eggetarian`, `nonveg`), `allergens`, `city`, `budget` (and optional `address`, `lat`, `lng`) and returns `{"token":"..."}`. Every call creates a fresh, isolated user.
 
@@ -138,7 +140,7 @@ The script creates a fresh eval user per intent, chats through `/api/genie/chat`
 | Task success | **40/40 (100%)** |
 | Constraint violations | **0** |
 | Avg tool calls / turn | 5.03 |
-| Avg / p95 latency (local) | 28.2 ms / 46.7 ms |
+| Avg / p95 latency (local) | 30.4 ms / 49.6 ms |
 | Cost | $0 (deterministic planner, no LLM key) |
 | Wall clock | 1.4 s |
 
@@ -211,6 +213,7 @@ ARCHITECTURE.md
 | G1 Streaming replies + tool trace | Complete |
 | G2 Preference memory ("my usual") | Complete |
 | G3 Live order tracking via SSE | Complete |
+| Customer menu browser + direct add-to-cart / preview / place in web UI | Complete |
 | Bonus: Hinglish + voice in/out | Complete |
 | Bonus: group-size ordering ("for N people", "party of N", Hinglish "N logon ke liye") | Complete |
 | Bonus: split-bill group orders, time/weather suggestions | Not implemented |

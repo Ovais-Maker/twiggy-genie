@@ -6,7 +6,10 @@ const state = {
   prefs: JSON.parse(localStorage.getItem('twiggy_prefs') || 'null') || DEFAULT_PREFS,
   messages: [],
   cart: null,
-  orderSource: null,
+  cartSignature: '',
+  confirmationId: null,
+  restaurants: [],
+  selectedRestaurant: null,
   speak: false,
   streamRetries: 0,
 };
@@ -23,7 +26,11 @@ function setToken(token, prefs) {
     state.prefs = prefs;
     localStorage.setItem('twiggy_prefs', JSON.stringify(prefs));
   }
-  if (token) { loadProfile(); startOrderStream(); }
+  if (token) {
+    loadProfile();
+    startOrderStream();
+    if (!$('menuView').hidden) loadRestaurants();
+  }
 }
 
 // The free hosted instance uses ephemeral SQLite, so a saved token can become
@@ -85,13 +92,137 @@ function addTrace(name, args) {
   return div;
 }
 
+function cartSignature(cart) {
+  return JSON.stringify((cart?.items || []).map(i => [i.dish_id, i.quantity]));
+}
+
+function renderCartActions(status = '', isError = false) {
+  const items = state.cart?.items || [];
+  const box = $('cartActions');
+  if (!items.length) { box.hidden = true; box.innerHTML = ''; return; }
+  box.hidden = false;
+  const confirmed = state.confirmationId;
+  box.innerHTML = `
+    ${confirmed
+      ? `<button class="btn primary" id="placeDirectBtn">Place order · ₹${state.cart.total}</button>
+         <button class="btn ghost" id="clearPreviewBtn">Cancel preview</button>`
+      : `<button class="btn primary" id="previewDirectBtn">Preview order</button>`}
+    ${status ? `<div class="status ${isError ? 'err' : ''}">${escapeHtml(status)}</div>` : ''}`;
+  const previewBtn = $('previewDirectBtn');
+  if (previewBtn) previewBtn.addEventListener('click', previewDirectOrder);
+  const placeBtn = $('placeDirectBtn');
+  if (placeBtn) placeBtn.addEventListener('click', placeDirectOrder);
+  const clearBtn = $('clearPreviewBtn');
+  if (clearBtn) clearBtn.addEventListener('click', () => {
+    state.confirmationId = null;
+    renderCartActions('Preview cancelled.');
+  });
+}
+
 function renderCart(cart) {
+  const sig = cartSignature(cart);
+  if (state.confirmationId && sig !== state.cartSignature) state.confirmationId = null;
+  state.cartSignature = sig;
   state.cart = cart;
   const items = cart?.items || [];
   $('cartCount').textContent = items.reduce((n, i) => n + i.quantity, 0);
-  if (!items.length) { $('cart').innerHTML = '<p class="muted">Your cart is empty.</p>'; return; }
-  const rows = items.map(i => `<div class="cart-item"><span>${i.quantity}× ${escapeHtml(i.name)}</span><b>₹${i.line_total}</b></div>`).join('');
+  if (!items.length) {
+    $('cart').innerHTML = '<p class="muted">Your cart is empty.</p>';
+    renderCartActions();
+    return;
+  }
+  const rows = items.map(i =>
+    `<div class="cart-item"><span>${i.quantity}× ${escapeHtml(i.name)}` +
+    `<button class="remove" data-dish="${escapeHtml(i.dish_id)}" title="Remove item">✕</button></span>` +
+    `<b>₹${i.line_total}</b></div>`).join('');
   $('cart').innerHTML = rows + `<div class="cart-total"><span>Total</span><span>₹${cart.total}</span></div>`;
+  $('cart').querySelectorAll('.remove').forEach(btn => btn.addEventListener('click', async () => {
+    try { renderCart(await api('/api/cart/items/' + encodeURIComponent(btn.dataset.dish), { method: 'DELETE' })); }
+    catch (e) { renderCartActions(e.message, true); }
+  }));
+  renderCartActions();
+}
+
+async function previewDirectOrder() {
+  try {
+    const preview = await api('/api/orders/preview', { method: 'POST' });
+    if (preview.ok === false) { renderCartActions(preview.message || preview.code, true); return; }
+    state.confirmationId = preview.confirmation_id;
+    renderCartActions(`Preview ${preview.confirmation_id} · ETA ~${preview.estimated_delivery_minutes} min · reply by placing the order.`);
+  } catch (e) { renderCartActions(e.message, true); }
+}
+
+async function placeDirectOrder() {
+  if (!state.confirmationId) return;
+  try {
+    const placed = await api('/api/orders', {
+      method: 'POST', body: JSON.stringify({ confirmation_id: state.confirmationId }),
+    });
+    if (placed.ok === false) { renderCartActions(placed.message || placed.code, true); return; }
+    state.confirmationId = null;
+    renderOrder(placed.order);
+    startOrderStream();
+    renderCart(await api('/api/cart'));
+    renderCartActions(`Order ${placed.order.id} placed (${placed.order.status}).`);
+  } catch (e) { renderCartActions(e.message, true); }
+}
+
+function switchView(view) {
+  $('chatView').hidden = view !== 'chat';
+  $('menuView').hidden = view !== 'menu';
+  $('menuBtn').textContent = view === 'menu' ? 'Chat with Genie' : 'Browse menu';
+  if (view === 'menu' && !state.restaurants.length) loadRestaurants();
+}
+
+async function loadRestaurants() {
+  try {
+    const data = await api('/api/restaurants?limit=30');
+    state.restaurants = data.restaurants || [];
+    renderRestaurants();
+    if (state.restaurants.length) await loadMenu(state.restaurants[0].id);
+    else $('menuNotice').textContent = 'No open restaurants match your profile right now.';
+  } catch (e) { $('menuNotice').textContent = e.message; }
+}
+
+function renderRestaurants() {
+  $('restaurantList').innerHTML = state.restaurants.map(r =>
+    `<button class="restaurant-card ${state.selectedRestaurant === r.id ? 'active' : ''}" data-id="${escapeHtml(r.id)}">` +
+    `<b>${escapeHtml(r.name)}</b>` +
+    `<div class="meta">${escapeHtml(r.cuisine)} · ★${r.rating} · ~${r.eta_minutes ?? '?'} min</div>` +
+    `<div class="meta">${r.safe_dish_count} safe dishes · from ₹${r.min_price ?? '?'}</div></button>`).join('');
+  $('restaurantList').querySelectorAll('.restaurant-card').forEach(btn => btn.addEventListener('click', () => loadMenu(btn.dataset.id)));
+}
+
+async function loadMenu(restaurantId) {
+  state.selectedRestaurant = restaurantId;
+  renderRestaurants();
+  $('menuNotice').textContent = 'Loading menu…';
+  $('menuList').innerHTML = '';
+  try {
+    const data = await api('/api/restaurants/' + encodeURIComponent(restaurantId) + '/menu');
+    $('menuNotice').textContent = `${data.restaurant.name} · ${data.count} dishes · travel ~${data.travel_minutes} min`;
+    $('menuList').innerHTML = (data.dishes || []).map(d => {
+      const badge = d.veg_type === 'veg' ? '<span class="badge">VEG</span>'
+        : d.veg_type === 'egg' ? '<span class="badge egg">EGG</span>'
+        : '<span class="badge nonveg">NONVEG</span>';
+      const meta = [`spice ${d.spice_level}/5`, `prep ${d.prep_minutes} min`, `ETA ~${d.eta_minutes} min`,
+        d.allergens?.length ? `allergens: ${d.allergens.join(', ')}` : 'no listed allergens'].join(' · ');
+      return `<div class="dish-row"><div class="dish-name">${badge}${escapeHtml(d.name)}` +
+        `<span class="dish-meta">${escapeHtml(meta)}</span></div>` +
+        `<span class="price">₹${d.price}</span>` +
+        `<button class="btn small" data-dish="${escapeHtml(d.id)}" ${d.safe_for_profile ? '' : 'disabled title="Blocked by your diet or allergen profile"'}>Add</button></div>`;
+    }).join('') || '<p class="muted">No safe dishes at this restaurant for your profile.</p>';
+    $('menuList').querySelectorAll('button[data-dish]').forEach(btn => btn.addEventListener('click', () => addDish(btn.dataset.dish)));
+  } catch (e) { $('menuNotice').textContent = e.message; }
+}
+
+async function addDish(dishId) {
+  try {
+    const cart = await api('/api/cart/items', { method: 'POST', body: JSON.stringify({ dish_id: dishId }) });
+    if (cart.ok === false) { $('menuNotice').textContent = cart.message || cart.code; return; }
+    renderCart(cart);
+    $('menuNotice').textContent = 'Added to cart — review it on the right, then preview and place your order.';
+  } catch (e) { $('menuNotice').textContent = e.message; }
 }
 
 function renderOrder(order) {
@@ -251,6 +382,8 @@ $('speakBtn').addEventListener('click', () => {
     window.speechSynthesis.cancel();
   }
 });
+$('menuBtn').addEventListener('click', () => switchView($('menuView').hidden ? 'menu' : 'chat'));
+$('backToChatBtn').addEventListener('click', () => switchView('chat'));
 $('newChatBtn').addEventListener('click', () => {
   state.sessionId = 's_' + Math.random().toString(36).slice(2);
   localStorage.setItem('twiggy_session', state.sessionId);
