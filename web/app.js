@@ -144,9 +144,7 @@ async function sendMessage(text) {
         else if (event.type === 'order') { renderOrder(event.order); startOrderStream(); }
         else if (event.type === 'done') {
           done = event;
-          if (state.speak && 'speechSynthesis' in window) {
-            window.speechSynthesis.speak(new SpeechSynthesisUtterance(event.answer));
-          }
+          if (state.speak) speakText(event.answer);
         }
       }
     }
@@ -193,6 +191,30 @@ $('chatForm').addEventListener('submit', e => {
 document.querySelectorAll('.chip').forEach(chip => chip.addEventListener('click', () => sendMessage(chip.textContent)));
 
 // Bonus: voice input (Web Speech API) and spoken replies.
+function preferredVoice() {
+  if (!('speechSynthesis' in window)) return null;
+  const voices = window.speechSynthesis.getVoices() || [];
+  return voices.find(v => /^en-IN/i.test(v.lang))
+    || voices.find(v => /^en/i.test(v.lang))
+    || voices[0] || null;
+}
+
+function speakText(text) {
+  if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) return false;
+  const clean = String(text || '').replace(/[*_`🛒✅]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!clean) return false;
+  const synth = window.speechSynthesis;
+  const utterance = new SpeechSynthesisUtterance(clean);
+  const voice = preferredVoice();
+  if (voice) utterance.voice = voice;
+  utterance.lang = voice ? voice.lang : 'en-IN';
+  // Chrome/Edge occasionally leave synthesis paused after cancel(); resume it.
+  synth.cancel();
+  if (synth.paused) synth.resume();
+  synth.speak(utterance);
+  return true;
+}
+
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let recognition = null;
 if (SpeechRecognition) {
@@ -211,10 +233,23 @@ $('micBtn').addEventListener('click', () => {
   if (!recognition) { addMessage('assistant', 'Voice input needs Chrome or Edge.'); return; }
   recognition.start();
 });
+$('speakBtn').setAttribute('aria-pressed', 'false');
 $('speakBtn').addEventListener('click', () => {
+  if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
+    addMessage('assistant', 'Voice output needs a browser with Speech Synthesis (Chrome or Edge).');
+    return;
+  }
   state.speak = !state.speak;
-  $('speakBtn').classList.toggle('live', state.speak);
-  if (!state.speak && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+  const btn = $('speakBtn');
+  btn.classList.toggle('live', state.speak);
+  btn.setAttribute('aria-pressed', String(state.speak));
+  btn.title = state.speak ? 'Read replies aloud: ON (click to mute)' : 'Read replies aloud';
+  if (state.speak) {
+    // Speaking inside the click gesture also unlocks TTS in stricter browsers.
+    speakText('Voice replies on');
+  } else {
+    window.speechSynthesis.cancel();
+  }
 });
 $('newChatBtn').addEventListener('click', () => {
   state.sessionId = 's_' + Math.random().toString(36).slice(2);

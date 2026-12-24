@@ -15,6 +15,7 @@ input, select { background: #0d1117; border: 1px solid var(--line); color: var(-
 input:focus, select:focus { outline: 1px solid var(--accent); }
 .btn { border: 1px solid var(--line); border-radius: 8px; padding: 9px 14px; background: #21262d; color: var(--text); cursor: pointer; font: inherit; font-size: 13px; }
 .btn:hover { border-color: var(--accent); }
+.btn.live { background: #1b3a23; border-color: var(--green); color: #b8f7c6; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #1a0d06; font-weight: 700; }
 .btn.small { padding: 5px 10px; }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; padding: 18px 24px 28px; max-width: 1500px; margin: 0 auto; }
