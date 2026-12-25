@@ -1,0 +1,66 @@
+# 20-minute AI code walkthrough — Twiggy Genie
+
+Use this as a run-of-show for the live code walkthrough. Repo: `https://github.com/Ovais-Maker/twiggy-genie`. Live: `https://twiggy-genie-rbmp.onrender.com`. Everything below refers to files in this repository.
+
+## 0. 2 min — the one-sentence pitch and the live URL
+
+> "Twiggy Genie is a FastAPI + SQLite food-ordering API over the 120-restaurant / 3,000-dish dataset, exposed both as REST and as a bearer-authenticated Streamable HTTP MCP server, with a streaming web agent that only places an order after an explicit confirmation id."
+
+Open `/` in the browser (incognito works — click **Sign up** first; there are no shared seeded accounts). Point at:
+- auth gate + **Sign up / Log in / Log out** (`web/index.html`, `web/app.js:20-67,447-485`)
+- **Profile** panel with **Edit profile** (`web/app.js:105-127,502-540`)
+- **Browse menu** and **Send** (`web/app.js:233-285,293-346`)
+
+## 1. 3 min — data and auth foundation
+
+- `app/config.py`: `CITY_CENTERS`, `DIETS`, `ALLERGENS`, `HIGH_VALUE_THRESHOLD = 2000`, dataset path.
+- `app/db.py:122-165,207-296`: stdlib `sqlite3` WAL, `scrypt` password hashes with per-user salt, opaque `tg_…` tokens stored only as SHA-256 hashes, one active token per user (`revoke_token` on logout), seed of 120 restaurants / 3,000 dishes at startup via `seed_catalogue` (`app/db.py:165-206`), prices untouched from supplied dataset.
+- `app/auth.py:15-40`: `token_from_request` → `resolve_token` → `require_http_user` for REST; `mcp_user()` reads the `ContextVar` set by middleware.
+- `app/main.py:45-61`: `mcp_bearer_auth` middleware wraps **every** `/mcp` request including the long-lived SSE GET, sets `auth.current_user_id` in a `ContextVar`, and resets it in `finally`.
+- `app/main.py:77-94`: exact `/api/eval/token` contract → `{"token": "tg_…"}`, fresh isolated user. The UI deliberately does **not** call this endpoint; it is for the hidden harness.
+
+**Profile editor (newest feature):** `app/models.py:35-44` `ProfileUpdate` bounds (`budget` 1..100000), `app/main.py:134-166` `PATCH /api/profile` normalises diet/allergens/city, rejects invalid diet or empty city, and re-centres lat/lng when the city changes; `web/app.js:502-540` opens a modal (`#profileDialog`), calls `PATCH`, re-renders profile, cancels any stale `CF_…` preview and refreshes the menu. `tests/test_api_and_mcp.py::test_update_profile` covers normalisation, coordinates and 400/422 validation.
+
+## 2. 4 min — one business layer, two transports
+
+- `app/commerce.py` is the single source of truth. `distance_km` / `travel_minutes` / `dish_eta` (`app/commerce.py:34-54`) implement **ETA = prep + distance travel** using Haversine.
+- `search_restaurants` (`:103`) and `get_menu` (`:209`) enforce open-restaurant rules and diet/allergen safety; closed restaurants are excluded from search and their dishes cannot be added.
+- `add_to_cart` (`:342`), `view_cart` (`:324`), `validate_cart` (`:412`): cart is per `user_id`, all additions go through `guards.check_dish`.
+- **Confirmation contract:** `preview_order` (`:432-468`) stores `CF_…` in SQLite bound to `user_id`, `cart_fingerprint(items)` and `total`, TTL 600 s. `place_order` (`:471-510`) checks existence, ownership, single-use, expiry, re-validates the cart and fingerprint, then inserts `orders` + `order_events` and clears the cart in one transaction. You cannot place an order without a valid unexpired `confirmation_id`.
+- `advance_orders` / `track_order` (`:523-562`) simulate `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED` on a clock (10/25/45/70 s); `main.py:259-283` streams `/api/orders/stream` SSE (G3).
+- `app/mcp_server.py:25-...`: `FastMCP("Twiggy Genie", streamable_http_path="/mcp", ...)`, 13 typed tools with `Annotated`/Pydantic schemas (8 required + `set_cart_quantity`, `remove_from_cart`, `clear_cart`, `list_orders`, `get_profile`). Mounted in `app/main.py` (`create_mcp_server()` + `streamable_http_app()`).
+- `TransportSecuritySettings(enable_dns_rebinding_protection=False)` at `app/mcp_server.py:32-35` — deliberate: FastMCP's localhost Host check caused HTTP 421 on the remote Render hostname; bearer auth is enforced by our middleware instead.
+
+## 3. 4 min — guardrails and prompt-injection defence
+
+- `app/guards.py:28-57`: allergen alias normalisation (`prawn` → `shellfish`, `paneer` → `dairy`, Hinglish `moongphali`, `jhinga`, `doodh`, …) and `diet_allows` (`veg`, `nonveg`, `jain`, `eggetarian`).
+- `app/guards.py:67-121` `check_dish`: closed restaurant, quantity 1–50, diet, allergen, hard **₹2,000** threshold, default budget, per-command `max_total`. Every REST route and every MCP tool funnels through this function.
+- `app/sanitize.py:22-48`: seed-time stripping of injected instructions from dataset descriptions (so poisoned catalogue text never reaches an LLM prompt or tool result) plus `strip_injections_for_prompt`.
+- Demo the guardrails live: edit profile to **jain + peanut, dairy + ₹650**, then (a) click **Browse menu** — unsafe Add buttons disabled, (b) ask Genie for "chicken biryani" — it refuses to add chicken and shows a jain-safe preview with the new allergy list.
+
+## 4. 5 min — the Genie agent (ask vs act, streaming, tool trace)
+
+- `app/agent.py:191-295` `parse_plan`: deterministic, zero-cost intent parser producing `Plan(action=clarify|order|confirm|edit|track|usual|cancel, ...)`. **Ask-vs-act rule:** `clarify` when there is no actionable food cue or on safety/₹2,000 conflict; `order` only previews; `confirm` only on an explicit "yes"; `edit` handles follow-ups like "make it two"; `place_order` is never the first turn.
+- `app/agent.py:317-411` `Genie`: `call_tool` (`:332-359`) invokes the **same MCP server** via `MCP_SERVER._tool_manager.call_tool`, unwraps FastMCP's `(content, structured)` tuple, sets the `ContextVar` for that user, and emits `tool_call` / `tool_result` SSE events. `say` (`:378-383`) emits word-level `token` events. `run` (`:385-411`) emits `done` with `tool_calls`, `usage` and `confirmation_id`.
+- `app/main.py:296-330` `/api/genie/chat` is the single SSE endpoint; `web/app.js:142-147,293-346` renders the streamed text and the `#trace` tool-call list.
+- `app/agent.py:110-128` `SessionState`: in-memory multi-turn state (preferences, cart view, confirmation id). `usual` replays the last safe order; Hinglish normalisation at `app/agent.py:74`.
+- **Optional LLM path** (`app/llm.py:50`, `merge_llm_plan` at `app/agent.py:296`): an OpenAI-compatible planner gated by `GENIE_LLM_API_KEY`; even when enabled it only proposes a plan, all side effects still go through guarded MCP tools. Not exercised in the published eval (no key available), so cost is **$0.00**.
+
+**Live 30-second demo:** "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian" → point at `#trace` (`search_restaurants`, `get_menu`, `add_to_cart`, `preview_order`, `CF_…`) → reply **yes** → `place_order` + live SSE tracking.
+
+## 5. 3 min — evaluation, failures fixed, and trade-offs
+
+- `scripts/eval.py` → 40 intents across success, violations, tool calls, latency and cost; `eval-results.json` has **40/40, 0 violations, 5.03 avg tool calls, 30.5 ms avg / 49.0 ms p95, $0.00**. `scripts/verify_live.py` → **36/36** against the deployed URL. `python -m pytest -q` → **39 passed**.
+- **Failure story worth telling:** eval intent 15 ("chicken biryani for two" in Delhi) failed because the cuisine filter `Biryani` returned no matches; fixed with a citywide fallback and dish-name `EXISTS` matching in `commerce.search_restaurants`. Other real fixes: FastMCP `(content, structured)` tuple unwrapping in `Genie.call_tool`, a false-positive eval check after the confirmation turn, and the `/mcp` 421 Host-header fix.
+- **Honest trade-offs / not implemented:**
+  - Free-tier SQLite is ephemeral (`TWIGGY_DB_PATH=/tmp/twiggy.db` on Render); accounts, carts and in-memory sessions can reset on recycle. Scale-out needs shared state.
+  - Order status is simulated on a clock, not a real delivery integration.
+  - Single active token per user; logout revokes it.
+  - Optional LLM planner path untested (no API key).
+  - Split-bill group orders and time/weather suggestions are not modelled; group *sizes* are supported.
+
+## 6. 1 min — submission checklist
+
+- GitHub: `https://github.com/Ovais-Maker/twiggy-genie` — genuine commits on 5 distinct days (21, 22, 23, 24, 25 Dec); no secrets in the repo.
+- Live: `https://twiggy-genie-rbmp.onrender.com` — `/` UI, `/mcp`, `/healthz`; keep-alive cron every 10 min; works in incognito (sign up first).
+- Docs: `README.md` (setup, `.env.example`, test-login note, feature status, eval metrics, AI usage log), `ARCHITECTURE.md` (Mermaid diagram, data model, trade-offs), `WALKTHROUGH.md` (this guide), exact endpoints & tool names in `README.md`.
