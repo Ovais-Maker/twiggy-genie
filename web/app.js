@@ -40,6 +40,7 @@ function clearSession() {
   state.restaurants = [];
   state.selectedRestaurant = null;
   state.historyOrders = [];
+  historySeq += 1;
   localStorage.removeItem('twiggy_token');
   localStorage.removeItem('twiggy_user');
   localStorage.removeItem('twiggy_prefs');
@@ -165,13 +166,17 @@ function renderHistory(orders) {
     btn.addEventListener('click', () => reorderOrder(btn.dataset.order)));
 }
 
+let historySeq = 0;
+
 async function loadHistory() {
   if (!state.token) return;
+  const seq = ++historySeq;
   try {
     const data = await api('/api/cart/history');
+    if (seq !== historySeq || !state.token) return;
     renderHistory(data.orders || []);
     renderCart(data.current_cart);
-  } catch (e) { setHistoryMessage(e.message, true); }
+  } catch (e) { if (seq === historySeq) setHistoryMessage(e.message, true); }
 }
 
 async function reorderOrder(orderId) {
@@ -613,4 +618,4 @@ $('profileDialog').addEventListener('click', e => { if (e.target === $('profileD
 $('profileForm').addEventListener('submit', e => { e.preventDefault(); saveProfile(); });
 
 updateAuthUI();
-if (state.token) { loadProfile(); startOrderStream(); }
+if (state.token) { loadProfile(); loadHistory(); startOrderStream(); }
