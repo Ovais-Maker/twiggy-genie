@@ -517,6 +517,8 @@ def _order_dict(row: Any) -> dict[str, Any]:
         {"status": e["status"], "at": e["at"]}
         for e in db.q("SELECT status,at FROM order_events WHERE order_id=? ORDER BY id", (o["id"],))
     ]
+    fb = db.q1("SELECT rating,feedback,created_at FROM order_feedback WHERE order_id=?", (o["id"],))
+    o["feedback"] = dict(fb) if fb else None
     return o
 
 
@@ -588,3 +590,31 @@ def cancel_order(user: dict[str, Any], order_id: str) -> dict[str, Any]:
         conn.execute("UPDATE orders SET status='CANCELLED', cancelled_at=? WHERE id=?", (stamp, order_id))
         conn.execute("INSERT INTO order_events (order_id,status,at) VALUES (?,?,?)", (order_id, "CANCELLED", stamp))
     return {"ok": True, "order": _order_dict(db.q1("SELECT * FROM orders WHERE id=?", (order_id,)))}
+
+
+def submit_feedback(
+    user: dict[str, Any],
+    order_id: str,
+    rating: int,
+    feedback: str = "",
+) -> dict[str, Any]:
+    """Rate and leave feedback on a completed (DELIVERED) order, owned by this user."""
+    advance_orders()
+    row = db.q1("SELECT * FROM orders WHERE id=? AND user_id=?", (order_id, user["id"]))
+    if not row:
+        return violation("NOT_FOUND", f"Order {order_id} was not found for this user.")
+    if row["status"] != "DELIVERED":
+        return violation("ORDER_NOT_COMPLETED", "You can rate and leave feedback only after the order is delivered.")
+    if rating < 1 or rating > 5:
+        return violation("INVALID_RATING", "Rating must be between 1 and 5 stars.")
+    text = str(feedback or "").strip()[:1000]
+    stamp = db.now()
+    with db.transaction() as conn:
+        conn.execute(
+            """INSERT INTO order_feedback (order_id,user_id,rating,feedback,created_at)
+               VALUES (?,?,?,?,?)
+               ON CONFLICT(order_id) DO UPDATE SET rating=excluded.rating,
+                   feedback=excluded.feedback, created_at=excluded.created_at""",
+            (order_id, user["id"], int(rating), text, stamp),
+        )
+    return {"ok": True, "order": _order_dict(row)}

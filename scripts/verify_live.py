@@ -168,6 +168,18 @@ class LiveCheck:
                 self.ok("track_order", r.structuredContent.get("order", {}).get("status") in
                         ("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"))
 
+                oid = order.get("id")
+                status, text, _ = self.request(
+                    "POST", f"/api/orders/{oid}/feedback", payload={"rating": 5, "feedback": "great"},
+                    token=token,
+                )
+                self.ok("feedback rejected until order is delivered",
+                        status == 200 and json.loads(text).get("code") == "ORDER_NOT_COMPLETED")
+                status, _, _ = self.request(
+                    "POST", f"/api/orders/{oid}/feedback", payload={"rating": 5}
+                )
+                self.ok("feedback requires bearer auth", status == 401, f"HTTP {status}")
+
     def check_genie(self) -> None:
         token = self.eval_token(diet="nonveg", allergens=[], city="Delhi", budget=2000)
 

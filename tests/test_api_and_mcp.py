@@ -1,6 +1,8 @@
 """REST contract, per-user isolation, injection sanitization and MCP schemas."""
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
 import pytest
 
 from app import commerce, db
@@ -117,6 +119,39 @@ def test_cart_history_per_user(client, make_user):
     # Reordering replays the past cart through the same guarded add path.
     reordered = client.post("/api/cart/items", headers=ah, json={"dish_id": "D0003"})
     assert reordered.status_code == 200 and reordered.json()["item_count"] == 1
+
+
+def test_order_feedback_after_delivery(client, make_user):
+    alice, alice_token = make_user()
+    _, bob_token = make_user()
+    ah = {"Authorization": f"Bearer {alice_token}"}
+    bh = {"Authorization": f"Bearer {bob_token}"}
+
+    assert client.post("/api/cart/items", headers=ah, json={"dish_id": "D0003"}).status_code == 200
+    preview = client.post("/api/orders/preview", headers=ah).json()
+    order_id = client.post("/api/orders", headers=ah, json={"confirmation_id": preview["confirmation_id"]}).json()["order"]["id"]
+    path = f"/api/orders/{order_id}/feedback"
+
+    assert client.post(path, headers=ah, json={"rating": 5, "feedback": "great"}).json()["code"] == "ORDER_NOT_COMPLETED"
+    assert client.post(path, headers=bh, json={"rating": 5}).json()["code"] == "NOT_FOUND"
+    assert client.post(path, headers=ah, json={"rating": 0}).status_code == 422
+    assert client.post(path, headers=ah, json={"rating": 6}).status_code == 422
+    assert client.post(path, headers=ah, json={"rating": 5, "feedback": "x" * 1001}).status_code == 422
+
+    # Age the order past the simulated delivery clock (70 s).
+    old = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat(timespec="seconds")
+    db.ex("UPDATE orders SET created_at=? WHERE id=?", (old, order_id))
+    rated = client.post(path, headers=ah, json={"rating": 4, "feedback": "  tasty, a bit late  "})
+    assert rated.status_code == 200
+    assert rated.json()["order"]["feedback"]["rating"] == 4
+    assert rated.json()["order"]["feedback"]["feedback"] == "tasty, a bit late"
+    assert rated.json()["order"]["status"] == "DELIVERED"
+
+    hist = client.get("/api/cart/history", headers=ah).json()
+    assert hist["orders"][0]["feedback"]["rating"] == 4
+    updated = client.post(path, headers=ah, json={"rating": 5, "feedback": "actually perfect"})
+    assert updated.json()["order"]["feedback"]["rating"] == 5
+    assert client.get("/api/cart/history", headers=bh).json()["orders"] == []
 
 
 def test_mcp_auth_middleware(client, make_user):

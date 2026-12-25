@@ -40,6 +40,7 @@ function clearSession() {
   state.restaurants = [];
   state.selectedRestaurant = null;
   state.historyOrders = [];
+  state.activeOrderId = null;
   historySeq += 1;
   localStorage.removeItem('twiggy_token');
   localStorage.removeItem('twiggy_user');
@@ -162,8 +163,73 @@ function renderHistory(orders) {
       `<button type="button" class="btn ghost small reorder-btn" data-order="${escapeHtml(o.id)}">Reorder</button>` +
       `</div>`;
   }).join('');
+  $('history').querySelectorAll('.history-item').forEach(el => {
+    const order = state.historyOrders.find(o => o.id === el.dataset.order);
+    if (order && order.status === 'DELIVERED') {
+      el.insertAdjacentHTML('beforeend', ratingFormHtml(order));
+      bindRatingForm(el, order);
+    }
+  });
   $('history').querySelectorAll('.reorder-btn').forEach(btn =>
     btn.addEventListener('click', () => reorderOrder(btn.dataset.order)));
+}
+
+function ratingFormHtml(order) {
+  const fb = order.feedback;
+  const rating = fb?.rating || 5;
+  const stars = [1, 2, 3, 4, 5].map(n =>
+    `<button type="button" class="star-btn ${n <= rating ? 'active' : ''}" data-rating="${n}" ` +
+    `aria-label="${n} star${n > 1 ? 's' : ''}" aria-pressed="${n === rating}">★</button>`).join('');
+  const label = fb
+    ? `Your rating: ${'★'.repeat(fb.rating)}${'☆'.repeat(5 - fb.rating)} · Rate us again or edit feedback`
+    : 'Rate us & share feedback';
+  return `<div class="rate-box">` +
+    `<div class="rate-label">${escapeHtml(label)}</div>` +
+    `<div class="stars" role="group" aria-label="Rate order ${escapeHtml(order.id)}">${stars}</div>` +
+    `<input class="feedback-input" maxlength="1000" placeholder="Your feedback (optional)" value="${escapeHtml(fb?.feedback || '')}" />` +
+    `<button type="button" class="btn primary small rate-submit">${fb ? 'Update feedback' : 'Submit rating & feedback'}</button>` +
+    `<div class="rate-msg muted"></div></div>`;
+}
+
+function bindRatingForm(root, order) {
+  const box = root.querySelector('.rate-box');
+  if (!box) return;
+  box.dataset.rating = String(order.feedback?.rating || 5);
+  box.querySelectorAll('.star-btn').forEach(btn => btn.addEventListener('click', () => {
+    const chosen = Number(btn.dataset.rating);
+    box.dataset.rating = String(chosen);
+    box.querySelectorAll('.star-btn').forEach(b => {
+      const n = Number(b.dataset.rating);
+      b.classList.toggle('active', n <= chosen);
+      b.setAttribute('aria-pressed', String(n === chosen));
+    });
+  }));
+  box.querySelector('.rate-submit').addEventListener('click', () => submitRating(order.id, box));
+}
+
+async function submitRating(orderId, box) {
+  const rating = Number(box.dataset.rating || 5);
+  const feedback = box.querySelector('.feedback-input').value.trim();
+  const msg = box.querySelector('.rate-msg');
+  try {
+    const res = await api('/api/orders/' + encodeURIComponent(orderId) + '/feedback', {
+      method: 'POST', body: JSON.stringify({ rating, feedback }),
+    });
+    if (res.ok === false) { msg.textContent = res.message || res.code; msg.classList.add('err'); return; }
+    const thanks = `Thanks! Saved ${rating}★${feedback ? ' and your feedback' : ''}.`;
+    msg.textContent = thanks;
+    msg.classList.remove('err');
+    if (orderId === state.activeOrderId) renderOrder(res.order);
+    await loadHistory();
+    const boxes = [
+      ...(orderId === state.activeOrderId ? [$('order')] : []),
+      ...$('history').querySelectorAll(`.history-item[data-order="${orderId}"]`),
+    ];
+    boxes.forEach(root => {
+      const savedMsg = root.querySelector('.rate-msg');
+      if (savedMsg) { savedMsg.textContent = thanks; savedMsg.classList.remove('err'); }
+    });
+  } catch (e) { msg.textContent = e.message; msg.classList.add('err'); }
 }
 
 let historySeq = 0;
@@ -355,10 +421,16 @@ async function addDish(dishId) {
 
 function renderOrder(order) {
   if (!order) return;
+  state.activeOrderId = order.id;
   const steps = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'];
   const idx = steps.indexOf(order.status);
   $('order').innerHTML = `<div style="font-size:12px;color:var(--muted);margin-bottom:6px">${escapeHtml(order.id)} · ₹${order.total}</div>` +
-    steps.map((s, n) => `<div class="order-step ${n <= idx || order.status === 'CANCELLED' ? 'done' : ''}">${n <= idx ? '●' : '○'} ${s.replaceAll('_', ' ')}</div>`).join('');
+    steps.map((s, n) => `<div class="order-step ${n <= idx || order.status === 'CANCELLED' ? 'done' : ''}">${n <= idx ? '●' : '○'} ${s.replaceAll('_', ' ')}</div>`).join('') +
+    (order.status === 'DELIVERED' ? '' : '<p class="muted">Rate us &amp; feedback unlock when your order is delivered.</p>');
+  if (order.status === 'DELIVERED') {
+    $('order').insertAdjacentHTML('beforeend', ratingFormHtml(order));
+    bindRatingForm($('order'), order);
+  }
 }
 
 async function sendMessage(text) {

@@ -58,6 +58,11 @@ class PlaceOrderRequest(BaseModel):
     confirmation_id: str
 
 
+class FeedbackRequest(BaseModel):
+    rating: int = Field(ge=1, le=5)
+    feedback: str = Field(default="", max_length=1000)
+
+
 class ChatRequest(BaseModel):
     token: str | None = None
     session_id: str = "default"

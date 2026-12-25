@@ -49,6 +49,8 @@ Click **Edit profile** in the Profile panel to update your name, diet, city, add
 
 The **Cart history** panel loads on login for every account from `GET /api/cart/history`: it lists that user's past carts (placed orders) with items, totals, status timeline and timestamps, and offers a guarded **Reorder** button that replays a past cart into the live cart. History clears on logout and refreshes automatically whenever an order is placed or advances.
 
+Every **DELIVERED** order gets a **Rate us & feedback** form (1–5 stars + up to 1,000 characters) in both **Order tracking** and **Cart history**, saved per order and user via `POST /api/orders/{id}/feedback`. Ratings are rejected until delivery, can be updated later, and appear on the order in history.
+
 The `/api/eval/token` contract accepts `diet` (`veg`, `jain`, `eggetarian`, `nonveg`), `allergens`, `city`, `budget` (and optional `address`, `lat`, `lng`) and returns `{"token":"..."}`. Every call creates a fresh, isolated user.
 
 ## Connect an MCP client
@@ -114,6 +116,7 @@ Auth for all `/api/*` routes except `/api/eval/token`, `/api/auth/*` and `/healt
 | POST | `/api/orders/preview`, `/api/orders` | Preview / place with `confirmation_id` |
 | GET | `/api/orders`, `/api/orders/stream` | List / SSE live status (`?token=…`) |
 | GET/POST | `/api/orders/{id}`, `/api/orders/{id}/cancel` | Track / cancel |
+| POST | `/api/orders/{id}/feedback` | 1–5 star rating + feedback on a DELIVERED order |
 | POST | `/api/genie/chat` | SSE: `token`, `session_id`, `message`, `history` |
 
 SSE event types: `tool_call`, `tool_result`, `token`, `cart`, `order`, `done`. The web UI renders all of them.
@@ -219,6 +222,7 @@ ARCHITECTURE.md
 | Customer menu browser + direct add-to-cart / preview / place in web UI | Complete |
 | Profile editor in web UI (name, diet, city, address, allergens, budget) | Complete |
 | Per-user cart history panel + `/api/cart/history` + Reorder | Complete |
+| Rate us + feedback on every delivered order (`/api/orders/{id}/feedback`) | Complete |
 | Bonus: Hinglish + voice in/out | Complete |
 | Bonus: group-size ordering ("for N people", "party of N", Hinglish "N logon ke liye") | Complete |
 | Bonus: split-bill group orders, time/weather suggestions | Not implemented |

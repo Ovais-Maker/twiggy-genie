@@ -97,6 +97,15 @@ dialog input, dialog select { width: 100%; margin-bottom: 10px; }
 .history-trail { color: var(--muted); font-size: 11px; margin-bottom: 6px; }
 #historyMessage { margin-top: 8px; font-size: 12px; color: var(--accent2); }
 #historyMessage.err { color: #f85149; }
+.rate-box { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.rate-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+.stars { display: flex; gap: 4px; margin-bottom: 6px; }
+.star-btn { background: none; border: none; padding: 0 2px; font-size: 18px; line-height: 1; color: #484f58; cursor: pointer; }
+.star-btn.active { color: var(--accent2); }
+.star-btn:hover { color: var(--accent); }
+.history .feedback-input, .order .feedback-input { width: 100%; margin-bottom: 6px; font-size: 12px; padding: 6px 8px; }
+.rate-msg { margin-top: 4px; font-size: 11px; color: var(--accent2); }
+.rate-msg.err { color: #f85149; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: #484f58; }
 .dot.live { background: var(--green); box-shadow: 0 0 0 4px #3fb95022; }
 dialog { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 20px; width: 360px; }

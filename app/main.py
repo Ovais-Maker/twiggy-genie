@@ -16,7 +16,7 @@ from .auth import current_user_id, require_http_user, resolve_token, token_from_
 from .config import CITY_CENTERS, DIETS, WEB
 from .mcp_server import create_mcp_server
 from .models import (
-    CartItemRequest, ChatRequest, EvalTokenRequest, LoginRequest,
+    CartItemRequest, ChatRequest, EvalTokenRequest, FeedbackRequest, LoginRequest,
     PlaceOrderRequest, ProfileUpdate, QuantityRequest, SignupRequest,
 )
 
@@ -294,6 +294,11 @@ def track(order_id: str, user: dict[str, Any] = Depends(require_http_user)) -> d
 @app.post("/api/orders/{order_id}/cancel")
 def cancel(order_id: str, user: dict[str, Any] = Depends(require_http_user)) -> dict[str, Any]:
     return commerce.cancel_order(user, order_id)
+
+
+@app.post("/api/orders/{order_id}/feedback")
+def feedback(order_id: str, body: FeedbackRequest, user: dict[str, Any] = Depends(require_http_user)) -> dict[str, Any]:
+    return commerce.submit_feedback(user, order_id, body.rating, body.feedback)
 
 
 # ------------------------------- Genie -------------------------------
