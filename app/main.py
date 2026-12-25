@@ -135,20 +135,25 @@ def get_profile(user: dict[str, Any] = Depends(require_http_user)) -> dict[str, 
 def update_profile(body: ProfileUpdate, user: dict[str, Any] = Depends(require_http_user)) -> dict[str, Any]:
     fields: dict[str, Any] = {}
     if body.name is not None:
-        fields["name"] = body.name
+        fields["name"] = body.name.strip()
     if body.diet is not None:
-        if body.diet not in DIETS:
+        diet = body.diet.strip().lower()
+        if diet not in DIETS:
             raise HTTPException(400, f"diet must be one of {DIETS}")
-        fields["diet"] = body.diet
+        fields["diet"] = diet
     if body.allergens is not None:
-        fields["allergens"] = json.dumps(body.allergens)
+        fields["allergens"] = json.dumps([str(a).strip().lower() for a in body.allergens if str(a).strip()])
     if body.city is not None:
-        fields["city"] = body.city
-        if "address" not in fields and not body.address and not body.lat:
-            lat, lng = CITY_CENTERS.get(body.city, CITY_CENTERS["Bengaluru"])
+        city = body.city.strip()
+        if not city:
+            raise HTTPException(400, "city cannot be empty")
+        city_changed = city != user["city"]
+        fields["city"] = city
+        if (city_changed or (not body.address and "address" not in fields)) and body.lat is None:
+            lat, lng = CITY_CENTERS.get(city, CITY_CENTERS["Bengaluru"])
             fields["lat"], fields["lng"] = lat, lng
     if body.address is not None:
-        fields["address"] = body.address
+        fields["address"] = body.address.strip()
     if body.budget is not None:
         fields["budget"] = body.budget
     if body.lat is not None:

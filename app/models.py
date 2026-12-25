@@ -38,7 +38,7 @@ class ProfileUpdate(BaseModel):
     allergens: list[str] | None = None
     city: str | None = None
     address: str | None = None
-    budget: int | None = None
+    budget: int | None = Field(default=None, gt=0, le=100000)
     lat: float | None = None
     lng: float | None = None
 

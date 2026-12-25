@@ -45,6 +45,8 @@ Genie previews the safe cart and a `CF_…` confirmation id. Nothing is placed u
 
 Prefer browsing? Click **Browse menu** to see open restaurants, dish prices, spice/allergen/ETA details and safe-for-profile badges, add dishes straight to the cart, then use **Preview order → Place order** in the cart panel. Unsafe dishes are disabled, and every add/preview/place still goes through the same in-code guardrails and confirmation-id flow.
 
+Click **Edit profile** in the Profile panel to update your name, diet, city, address, allergens and default budget via `PATCH /api/profile`. The saved row is re-read by every guardrail immediately, so an existing cart preview is cancelled and the menu/chat safety rules reflect the new preferences right away.
+
 The `/api/eval/token` contract accepts `diet` (`veg`, `jain`, `eggetarian`, `nonveg`), `allergens`, `city`, `budget` (and optional `address`, `lat`, `lng`) and returns `{"token":"..."}`. Every call creates a fresh, isolated user.
 
 ## Connect an MCP client
@@ -212,6 +214,7 @@ ARCHITECTURE.md
 | G2 Preference memory ("my usual") | Complete |
 | G3 Live order tracking via SSE | Complete |
 | Customer menu browser + direct add-to-cart / preview / place in web UI | Complete |
+| Profile editor in web UI (name, diet, city, address, allergens, budget) | Complete |
 | Bonus: Hinglish + voice in/out | Complete |
 | Bonus: group-size ordering ("for N people", "party of N", Hinglish "N logon ke liye") | Complete |
 | Bonus: split-bill group orders, time/weather suggestions | Not implemented |

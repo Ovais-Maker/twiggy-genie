@@ -94,7 +94,7 @@
         <div id="order" class="order"><p class="muted">No active order yet.</p></div>
       </section>
       <section class="panel profile-panel">
-        <div class="panel-head"><h2>Profile</h2></div>
+        <div class="panel-head"><h2>Profile</h2><button id="editProfileBtn" class="btn ghost small">Edit profile</button></div>
         <div id="profile" class="muted">Log in to load your diet, allergies and budget.</div>
       </section>
     </aside>
@@ -121,6 +121,33 @@
         <button type="button" id="signupSubmit" class="btn primary">Sign up</button>
       </div>
       <p id="authMessage" class="muted"></p>
+    </form>
+  </dialog>
+
+  <dialog id="profileDialog">
+    <button type="button" id="profileCloseBtn" class="dialog-x" aria-label="Close profile editor" title="Close (✕)">✕</button>
+    <form id="profileForm">
+      <h2>Edit profile</h2>
+      <label class="field-label" for="profName">Name</label>
+      <input id="profName" placeholder="Your name" />
+      <label class="field-label" for="profDiet">Diet</label>
+      <select id="profDiet">
+        <option value="nonveg">non-veg</option><option value="veg">veg</option>
+        <option value="jain">jain</option><option value="eggetarian">eggetarian</option>
+      </select>
+      <label class="field-label" for="profCity">City</label>
+      <input id="profCity" placeholder="City" />
+      <label class="field-label" for="profAddress">Delivery address</label>
+      <input id="profAddress" placeholder="Street / landmark" />
+      <label class="field-label" for="profAllergens">Allergens (comma separated)</label>
+      <input id="profAllergens" placeholder="peanut, dairy" />
+      <label class="field-label" for="profBudget">Default budget (₹)</label>
+      <input id="profBudget" type="number" min="1" max="100000" step="1" />
+      <div class="dialog-actions">
+        <button type="button" id="profileCancelBtn" class="btn ghost">Cancel</button>
+        <button type="button" id="profileSaveBtn" class="btn primary">Save changes</button>
+      </div>
+      <p id="profileMessage" class="muted"></p>
     </form>
   </dialog>
 

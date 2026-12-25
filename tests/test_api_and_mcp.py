@@ -48,6 +48,27 @@ def test_signup_login_logout(client):
     assert login.json()["token"].startswith("tg_")
 
 
+def test_update_profile(client, make_user):
+    _, token = make_user()
+    headers = {"Authorization": f"Bearer {token}"}
+    res = client.patch("/api/profile", headers=headers, json={
+        "name": "Updated Name", "diet": "Jain", "allergens": [" Peanut ", "Dairy"],
+        "city": "Pune", "address": "42 MG Road", "budget": 750,
+    })
+    assert res.status_code == 200
+    profile = res.json()["profile"]
+    assert (profile["name"], profile["diet"], profile["city"], profile["budget"]) == (
+        "Updated Name", "jain", "Pune", 750,
+    )
+    assert profile["allergens"] == ["peanut", "dairy"]
+    assert profile["address"] == "42 MG Road"
+    assert (profile["lat"], profile["lng"]) == (18.5204, 73.8567)
+    assert client.get("/api/profile", headers=headers).json()["profile"] == profile
+    assert client.patch("/api/profile", headers=headers, json={"diet": "carnivore"}).status_code == 400
+    assert client.patch("/api/profile", headers=headers, json={"city": "  "}).status_code == 400
+    assert client.patch("/api/profile", headers=headers, json={"budget": 0}).status_code == 422
+
+
 def test_web_and_favicon(client):
     assert "Twiggy Genie" in client.get("/").text
     for path in ("/favicon.ico", "/favicon.svg"):

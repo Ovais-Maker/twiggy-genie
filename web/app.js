@@ -102,16 +102,27 @@ async function api(path, options = {}) {
   return data;
 }
 
+function renderProfile(profile) {
+  state.userName = profile.name || profile.email || 'Account';
+  localStorage.setItem('twiggy_user', state.userName);
+  state.prefs = {
+    diet: profile.diet, allergens: profile.allergens || [],
+    city: profile.city, budget: profile.budget,
+  };
+  localStorage.setItem('twiggy_prefs', JSON.stringify(state.prefs));
+  $('authUser').textContent = state.userName;
+  $('profile').innerHTML = `<b>${escapeHtml(profile.name || 'User')}</b><br>` +
+    `${escapeHtml(profile.city)} · ${escapeHtml(profile.diet)}<br>` +
+    `Allergens: ${escapeHtml((profile.allergens || []).join(', ') || 'none')}<br>` +
+    `Budget: ₹${profile.budget}<br>` +
+    `<span class="muted">${escapeHtml(profile.address || '')}</span>`;
+}
+
 async function loadProfile() {
   if (!state.token) return;
   try {
     const { profile } = await api('/api/profile');
-    state.userName = profile.name || profile.email || 'Account';
-    localStorage.setItem('twiggy_user', state.userName);
-    state.prefs = { diet: profile.diet, allergens: profile.allergens || [], city: profile.city, budget: profile.budget };
-    localStorage.setItem('twiggy_prefs', JSON.stringify(state.prefs));
-    $('authUser').textContent = state.userName;
-    $('profile').innerHTML = `<b>${escapeHtml(profile.name || 'User')}</b><br>${escapeHtml(profile.city)} · ${escapeHtml(profile.diet)}<br>Allergens: ${escapeHtml((profile.allergens || []).join(', ') || 'none')}<br>Budget: ₹${profile.budget}`;
+    renderProfile(profile);
   } catch (e) { $('profile').textContent = e.message; }
 }
 
@@ -486,6 +497,53 @@ $('logoutBtn').addEventListener('click', logout);
 $('authForm').addEventListener('submit', e => { e.preventDefault(); auth(); });
 $('loginSubmit').addEventListener('click', () => { state.authMode = 'login'; auth(); });
 $('signupSubmit').addEventListener('click', () => { state.authMode = 'signup'; auth(); });
+
+// Profile editor: calls PATCH /api/profile; guardrails re-read the saved row.
+function closeProfileEditor() {
+  $('profileDialog').close();
+  $('profileMessage').textContent = '';
+}
+
+async function openProfileEditor() {
+  if (!requireAuth('Please log in to edit your profile.')) return;
+  $('profileMessage').textContent = '';
+  try {
+    const { profile } = await api('/api/profile');
+    $('profName').value = profile.name || '';
+    $('profDiet').value = profile.diet;
+    $('profCity').value = profile.city || '';
+    $('profAddress').value = profile.address || '';
+    $('profAllergens').value = (profile.allergens || []).join(', ');
+    $('profBudget').value = profile.budget;
+    $('profileDialog').showModal();
+  } catch (e) { $('profileMessage').textContent = e.message; }
+}
+
+async function saveProfile() {
+  const body = {
+    name: $('profName').value.trim() || undefined,
+    diet: $('profDiet').value,
+    city: $('profCity').value.trim() || 'Bengaluru',
+    address: $('profAddress').value.trim() || undefined,
+    allergens: $('profAllergens').value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean),
+    budget: Number($('profBudget').value),
+  };
+  try {
+    const { profile } = await api('/api/profile', { method: 'PATCH', body: JSON.stringify(body) });
+    renderProfile(profile);
+    state.confirmationId = null;
+    renderCartActions('Profile updated — any previous preview was cancelled.');
+    if (!$('menuView').hidden) await loadRestaurants();
+    $('profileDialog').close();
+  } catch (e) { $('profileMessage').textContent = e.message; }
+}
+
+$('editProfileBtn').addEventListener('click', openProfileEditor);
+$('profileCloseBtn').addEventListener('click', closeProfileEditor);
+$('profileCancelBtn').addEventListener('click', closeProfileEditor);
+$('profileSaveBtn').addEventListener('click', saveProfile);
+$('profileDialog').addEventListener('click', e => { if (e.target === $('profileDialog')) closeProfileEditor(); });
+$('profileForm').addEventListener('submit', e => { e.preventDefault(); saveProfile(); });
 
 updateAuthUI();
 if (state.token) { loadProfile(); startOrderStream(); }
