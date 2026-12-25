@@ -89,6 +89,14 @@ dialog input, dialog select { width: 100%; margin-bottom: 10px; }
 .confirmation button { margin-top: 8px; width: 100%; }
 .order-step { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 13px; color: var(--muted); }
 .order-step.done { color: var(--green); }
+.history { display: flex; flex-direction: column; gap: 10px; max-height: 340px; overflow-y: auto; }
+.history-item { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #1b232d; font-size: 12px; }
+.history-head { display: flex; align-items: center; gap: 8px; justify-content: space-between; margin-bottom: 4px; }
+.history-head .pill { font-size: 10px; }
+.history-lines { color: var(--text); line-height: 1.6; margin: 4px 0; }
+.history-trail { color: var(--muted); font-size: 11px; margin-bottom: 6px; }
+#historyMessage { margin-top: 8px; font-size: 12px; color: var(--accent2); }
+#historyMessage.err { color: #f85149; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: #484f58; }
 .dot.live { background: var(--green); box-shadow: 0 0 0 4px #3fb95022; }
 dialog { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 20px; width: 360px; }

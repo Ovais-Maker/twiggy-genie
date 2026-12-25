@@ -90,6 +90,35 @@ def test_cart_isolation(client, make_user):
     assert db.token_hash(alice_token) != db.token_hash(bob_token)
 
 
+def test_cart_history_per_user(client, make_user):
+    _, alice_token = make_user()
+    _, bob_token = make_user()
+    ah = {"Authorization": f"Bearer {alice_token}"}
+    bh = {"Authorization": f"Bearer {bob_token}"}
+    assert client.get("/api/cart/history").status_code == 401
+    empty = client.get("/api/cart/history", headers=ah).json()
+    assert empty["orders"] == []
+    assert empty["current_cart"]["items"] == []
+
+    assert client.post("/api/cart/items", headers=ah, json={"dish_id": "D0003"}).status_code == 200
+    preview = client.post("/api/orders/preview", headers=ah).json()
+    assert preview["ok"]
+    placed = client.post("/api/orders", headers=ah, json={"confirmation_id": preview["confirmation_id"]}).json()
+    assert placed["ok"]
+
+    hist = client.get("/api/cart/history", headers=ah).json()
+    assert len(hist["orders"]) == 1
+    assert hist["orders"][0]["id"] == placed["order"]["id"]
+    assert hist["orders"][0]["items"][0]["dish_id"] == "D0003"
+    assert hist["orders"][0]["status"] == "PLACED"
+    assert hist["current_cart"]["items"] == []
+    assert client.get("/api/cart/history", headers=bh).json()["orders"] == []
+
+    # Reordering replays the past cart through the same guarded add path.
+    reordered = client.post("/api/cart/items", headers=ah, json={"dish_id": "D0003"})
+    assert reordered.status_code == 200 and reordered.json()["item_count"] == 1
+
+
 def test_mcp_auth_middleware(client, make_user):
     assert client.post("/mcp", json={}).status_code in (400, 401)
     _, token = make_user()

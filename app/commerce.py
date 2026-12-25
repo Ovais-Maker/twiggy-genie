@@ -566,6 +566,16 @@ def list_orders(user: dict[str, Any], limit: int = 20) -> dict[str, Any]:
     return {"ok": True, "orders": [_order_dict(r) for r in rows]}
 
 
+def cart_history(user: dict[str, Any], limit: int = 20) -> dict[str, Any]:
+    """Per-user cart history: live cart plus every past cart saved as an order."""
+    return {
+        "ok": True,
+        "user_id": user["id"],
+        "current_cart": view_cart(user),
+        "orders": list_orders(user, limit=limit)["orders"],
+    }
+
+
 def cancel_order(user: dict[str, Any], order_id: str) -> dict[str, Any]:
     advance_orders()
     row = db.q1("SELECT * FROM orders WHERE id=? AND user_id=?", (order_id, user["id"]))

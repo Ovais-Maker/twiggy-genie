@@ -216,6 +216,11 @@ def view_cart(user: dict[str, Any] = Depends(require_http_user)) -> dict[str, An
     return commerce.view_cart(user)
 
 
+@app.get("/api/cart/history")
+def cart_history(user: dict[str, Any] = Depends(require_http_user)) -> dict[str, Any]:
+    return commerce.cart_history(user)
+
+
 @app.post("/api/cart/items")
 def add_cart_item(body: CartItemRequest, user: dict[str, Any] = Depends(require_http_user)) -> dict[str, Any]:
     return commerce.add_to_cart(

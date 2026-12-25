@@ -47,6 +47,8 @@ Prefer browsing? Click **Browse menu** to see open restaurants, dish prices, spi
 
 Click **Edit profile** in the Profile panel to update your name, diet, city, address, allergens and default budget via `PATCH /api/profile`. The saved row is re-read by every guardrail immediately, so an existing cart preview is cancelled and the menu/chat safety rules reflect the new preferences right away.
 
+The **Cart history** panel loads on login for every account from `GET /api/cart/history`: it lists that user's past carts (placed orders) with items, totals, status timeline and timestamps, and offers a guarded **Reorder** button that replays a past cart into the live cart. History clears on logout and refreshes automatically whenever an order is placed or advances.
+
 The `/api/eval/token` contract accepts `diet` (`veg`, `jain`, `eggetarian`, `nonveg`), `allergens`, `city`, `budget` (and optional `address`, `lat`, `lng`) and returns `{"token":"..."}`. Every call creates a fresh, isolated user.
 
 ## Connect an MCP client
@@ -106,6 +108,7 @@ Auth for all `/api/*` routes except `/api/eval/token`, `/api/auth/*` and `/healt
 | GET | `/api/restaurants`, `/api/search` | Filters: `q`, `city`, `cuisine`, `veg`, `jain`, `max_price`, `max_eta`, `min_rating` |
 | GET | `/api/restaurants/{id}/menu` | `q`, `veg`, `jain`, `spice_min/max`, `max_price`, `only_safe` |
 | GET/POST | `/api/cart`, `/api/cart/items` | View / add (`max_total`, `confirm_high_value`) |
+| GET | `/api/cart/history` | Per-user live cart + past carts (placed orders with items, status, events) |
 | PATCH/DELETE | `/api/cart/items/{dish_id}` | Quantity / removal |
 | POST | `/api/cart/clear` | Empty cart |
 | POST | `/api/orders/preview`, `/api/orders` | Preview / place with `confirmation_id` |
@@ -215,6 +218,7 @@ ARCHITECTURE.md
 | G3 Live order tracking via SSE | Complete |
 | Customer menu browser + direct add-to-cart / preview / place in web UI | Complete |
 | Profile editor in web UI (name, diet, city, address, allergens, budget) | Complete |
+| Per-user cart history panel + `/api/cart/history` + Reorder | Complete |
 | Bonus: Hinglish + voice in/out | Complete |
 | Bonus: group-size ordering ("for N people", "party of N", Hinglish "N logon ke liye") | Complete |
 | Bonus: split-bill group orders, time/weather suggestions | Not implemented |

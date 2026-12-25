@@ -11,6 +11,7 @@ const state = {
   confirmationId: null,
   restaurants: [],
   selectedRestaurant: null,
+  historyOrders: [],
   speak: false,
   authMode: 'signup',
 };
@@ -38,6 +39,7 @@ function clearSession() {
   state.confirmationId = null;
   state.restaurants = [];
   state.selectedRestaurant = null;
+  state.historyOrders = [];
   localStorage.removeItem('twiggy_token');
   localStorage.removeItem('twiggy_user');
   localStorage.removeItem('twiggy_prefs');
@@ -53,6 +55,9 @@ function clearSession() {
   $('cartActions').innerHTML = '';
   $('menuList').innerHTML = '';
   $('profile').textContent = 'Log in to load your diet, allergies and budget.';
+  $('history').innerHTML = '<p class="muted">Log in to see your past carts and orders.</p>';
+  $('historyMessage').textContent = '';
+  $('historyMessage').classList.remove('err');
   switchView('chat');
   updateAuthUI();
 }
@@ -82,6 +87,7 @@ function setToken(token, profile) {
   $('gateMessage').textContent = '';
   updateAuthUI();
   loadProfile();
+  loadHistory();
   startOrderStream();
   if (!$('menuView').hidden) loadRestaurants();
 }
@@ -124,6 +130,66 @@ async function loadProfile() {
     const { profile } = await api('/api/profile');
     renderProfile(profile);
   } catch (e) { $('profile').textContent = e.message; }
+}
+
+function formatStamp(iso) {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? String(iso || '') : d.toLocaleString();
+}
+
+function setHistoryMessage(text = '', isError = false) {
+  $('historyMessage').textContent = text;
+  $('historyMessage').classList.toggle('err', isError);
+}
+
+function renderHistory(orders) {
+  state.historyOrders = orders || [];
+  if (!state.historyOrders.length) {
+    $('history').innerHTML = '<p class="muted">No past carts yet. Place an order to see it here.</p>';
+    return;
+  }
+  $('history').innerHTML = state.historyOrders.map(o => {
+    const lines = (o.items || []).map(i =>
+      `${i.quantity}× ${escapeHtml(i.name)} — ₹${i.line_total}`).join('<br>');
+    const trail = (o.events || []).map(e => e.status.replaceAll('_', ' ')).join(' → ') || o.status;
+    return `<div class="history-item" data-order="${escapeHtml(o.id)}">` +
+      `<div class="history-head"><b>${escapeHtml(o.id)}</b>` +
+      `<span class="pill">${escapeHtml(o.status.replaceAll('_', ' '))}</span><b>₹${o.total}</b></div>` +
+      `<div class="muted">${escapeHtml(formatStamp(o.created_at))} · ${(o.items || []).length} item(s)</div>` +
+      `<div class="history-lines">${lines}</div>` +
+      `<div class="history-trail">${escapeHtml(trail)}</div>` +
+      `<button type="button" class="btn ghost small reorder-btn" data-order="${escapeHtml(o.id)}">Reorder</button>` +
+      `</div>`;
+  }).join('');
+  $('history').querySelectorAll('.reorder-btn').forEach(btn =>
+    btn.addEventListener('click', () => reorderOrder(btn.dataset.order)));
+}
+
+async function loadHistory() {
+  if (!state.token) return;
+  try {
+    const data = await api('/api/cart/history');
+    renderHistory(data.orders || []);
+    renderCart(data.current_cart);
+  } catch (e) { setHistoryMessage(e.message, true); }
+}
+
+async function reorderOrder(orderId) {
+  if (!requireAuth()) return;
+  const order = state.historyOrders.find(o => o.id === orderId);
+  if (!order) return;
+  setHistoryMessage('');
+  try {
+    let cart = null;
+    for (const item of order.items || []) {
+      cart = await api('/api/cart/items', {
+        method: 'POST', body: JSON.stringify({ dish_id: item.dish_id, quantity: item.quantity }),
+      });
+      if (cart.ok === false) { setHistoryMessage(cart.message || cart.code, true); return; }
+    }
+    if (cart) renderCart(cart);
+    setHistoryMessage(`Added ${order.id} to your live cart.`);
+  } catch (e) { setHistoryMessage(e.message, true); }
 }
 
 function escapeHtml(s) {
@@ -218,7 +284,7 @@ async function placeDirectOrder() {
     state.confirmationId = null;
     renderOrder(placed.order);
     startOrderStream();
-    renderCart(await api('/api/cart'));
+    await loadHistory();
     renderCartActions(`Order ${placed.order.id} placed (${placed.order.status}).`);
   } catch (e) { renderCartActions(e.message, true); }
 }
@@ -327,7 +393,7 @@ async function sendMessage(text) {
           const el = [...document.querySelectorAll('.trace-item')].reverse().find(x => x.dataset.tool === event.name && !x.classList.contains('ok') && !x.classList.contains('err'));
           if (el) { el.classList.add(event.ok ? 'ok' : 'err'); el.title = event.summary || ''; el.innerHTML += `<span> → ${escapeHtml(event.summary || '')}</span>`; }
         } else if (event.type === 'cart') renderCart(event.cart);
-        else if (event.type === 'order') { renderOrder(event.order); startOrderStream(); }
+        else if (event.type === 'order') { renderOrder(event.order); loadHistory(); startOrderStream(); }
         else if (event.type === 'done') {
           done = event;
           if (state.speak) speakText(event.answer);
@@ -354,7 +420,7 @@ function startOrderStream() {
   es.onopen = () => $('liveDot').classList.add('live');
   es.onmessage = (e) => {
     const event = JSON.parse(e.data);
-    if (event.type === 'order') renderOrder(event.order);
+    if (event.type === 'order') { renderOrder(event.order); loadHistory(); }
   };
   es.onerror = async () => {
     $('liveDot').classList.remove('live');
@@ -436,6 +502,7 @@ $('speakBtn').addEventListener('click', () => {
   }
 });
 $('menuBtn').addEventListener('click', () => switchView($('menuView').hidden ? 'menu' : 'chat'));
+$('historyRefreshBtn').addEventListener('click', () => { if (requireAuth()) loadHistory(); });
 $('backToChatBtn').addEventListener('click', () => switchView('chat'));
 $('newChatBtn').addEventListener('click', () => {
   state.sessionId = 's_' + Math.random().toString(36).slice(2);

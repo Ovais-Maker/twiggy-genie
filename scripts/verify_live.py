@@ -84,7 +84,7 @@ class LiveCheck:
         self.ok("GET /healthz", status == 200 and json.loads(text).get("ok"), text.strip())
 
         status, text, _ = self.request("GET", "/")
-        self.ok("GET / web UI", status == 200 and "Twiggy Genie" in text)
+        self.ok("GET / web UI", status == 200 and "Twiggy Genie" in text and "Cart history" in text)
 
         status, _, headers = self.request("GET", "/favicon.ico")
         self.ok("GET /favicon.ico", status == 200 and "image/svg+xml" in headers.get("content-type", ""))
@@ -93,6 +93,13 @@ class LiveCheck:
         self.ok("REST requires bearer auth", status == 401, f"HTTP {status}")
 
         token = self.eval_token()
+        status, text, _ = self.request("GET", "/api/cart/history", token=token)
+        hist = json.loads(text) if status == 200 else {}
+        self.ok(
+            "GET /api/cart/history — per-user cart history",
+            status == 200 and hist.get("orders") == [] and hist.get("current_cart", {}).get("items") == [],
+            f"orders={len(hist.get('orders', []))}",
+        )
         status, text, _ = self.request("GET", "/api/profile", token=token)
         profile = json.loads(text)["profile"]
         self.ok(
