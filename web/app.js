@@ -16,8 +16,10 @@ const state = {
   authMode: 'signup',
   pendingReferralCode: '',
   referData: null,
+  settingsSection: '',
 };
 
+let supportMessages = [];
 localStorage.setItem('twiggy_session', state.sessionId);
 
 function updateAuthUI() {
@@ -72,6 +74,11 @@ function clearSession() {
   $('referHistory').innerHTML = '<p class="muted">Log in to view your referral history.</p>';
   $('applyReferMsg').textContent = '';
   $('applyReferMsg').classList.remove('err');
+  state.settingsSection = '';
+  supportMessages = [];
+  $('settingsDialog').close();
+  $('settingsBody').innerHTML = '';
+  document.querySelectorAll('.settings-item').forEach(b => b.classList.remove('active'));
   switchView('chat');
   updateAuthUI();
 }
@@ -234,6 +241,7 @@ async function submitRating(orderId, box) {
     msg.classList.remove('err');
     if (orderId === state.activeOrderId) renderOrder(res.order);
     await loadHistory();
+    refreshOpenSettings();
     const boxes = [
       ...(orderId === state.activeOrderId ? [$('order')] : []),
       ...$('history').querySelectorAll(`.history-item[data-order="${orderId}"]`),
@@ -255,6 +263,7 @@ async function loadHistory() {
     if (seq !== historySeq || !state.token) return;
     renderHistory(data.orders || []);
     renderCart(data.current_cart);
+    refreshOpenSettings();
   } catch (e) { if (seq === historySeq) setHistoryMessage(e.message, true); }
 }
 
@@ -714,6 +723,7 @@ async function loadReferrals() {
     const data = await api('/api/referrals');
     state.referData = data;
     renderReferrals(data);
+    refreshOpenSettings();
   } catch (e) { $('referProgress').textContent = e.message; }
 }
 
@@ -791,6 +801,204 @@ if (refParam) {
   history.replaceState(null, '', location.pathname);
   $('authReferral').value = state.pendingReferralCode;
 }
+
+// Right-side settings menu: dashboard, about us, profile, order history, rate & feedback, chat support.
+const SETTINGS_TITLES = {
+  dashboard: '📊 Dashboard', about: 'ℹ️ About us', profile: '👤 Profile',
+  history: '🧾 Order history', feedback: '⭐ Rate us & feedback', support: '💬 Chat support',
+};
+
+function closeSettings() {
+  $('settingsDialog').close();
+  state.settingsSection = '';
+  document.querySelectorAll('.settings-item').forEach(b => b.classList.remove('active'));
+}
+
+function refreshOpenSettings() {
+  if (state.settingsSection && $('settingsDialog').open) renderSettings();
+}
+
+async function openSettings(section) {
+  if (section !== 'about' && !requireAuth('Please sign up or log in to open Settings.')) return;
+  state.settingsSection = section;
+  document.querySelectorAll('.settings-item').forEach(b => b.classList.toggle('active', b.dataset.settings === section));
+  if (section === 'profile') {
+    $('settingsDialog').close();
+    document.querySelectorAll('.settings-item').forEach(b => b.classList.remove('active'));
+    state.settingsSection = '';
+    openProfileEditor();
+    return;
+  }
+  $('settingsTitle').textContent = SETTINGS_TITLES[section] || 'Settings';
+  $('settingsBody').innerHTML = '<p class="muted">Loading…</p>';
+  $('settingsDialog').showModal();
+  if (section === 'dashboard') await Promise.all([loadHistory(), loadReferrals()]);
+  else if (section === 'history' || section === 'feedback') await loadHistory();
+  renderSettings();
+}
+
+function renderSettings() {
+  const s = state.settingsSection;
+  if (s === 'dashboard') renderDashboard();
+  else if (s === 'about') renderAbout();
+  else if (s === 'history') renderSettingsHistory();
+  else if (s === 'feedback') renderSettingsFeedback();
+  else if (s === 'support') renderSupport();
+}
+
+function orderCardsHtml(orders, withRating) {
+  if (!orders.length) return '<p class="muted">No orders yet. Place an order to see it here.</p>';
+  return `<div class="settings-list">${orders.map(o => {
+    const lines = (o.items || []).map(i => `${i.quantity}× ${escapeHtml(i.name)} — ₹${i.line_total}`).join('<br>');
+    const trail = (o.events || []).map(e => e.status.replaceAll('_', ' ')).join(' → ');
+    const saved = o.discount ? ` · <span style="color:var(--accent2)">saved ₹${o.discount}</span>` : '';
+    return `<div class="history-item" data-order="${escapeHtml(o.id)}">` +
+      `<div class="history-head"><b>${escapeHtml(o.id)}</b>` +
+      `<span class="pill">${escapeHtml(o.status.replaceAll('_', ' '))}</span><b>₹${o.total}${saved}</b></div>` +
+      `<div class="muted">${escapeHtml(formatStamp(o.created_at))} · ${(o.items || []).length} item(s)</div>` +
+      `<div class="history-lines">${lines}</div><div class="history-trail">${escapeHtml(trail)}</div>` +
+      (o.feedback ? `<div class="muted">Your rating: ${'★'.repeat(o.feedback.rating)}${'☆'.repeat(5 - o.feedback.rating)}${o.feedback.feedback ? ` — ${escapeHtml(o.feedback.feedback)}` : ''}</div>` : '') +
+      `<button type="button" class="btn ghost small reorder-btn" data-order="${escapeHtml(o.id)}">Reorder</button>` +
+      (withRating && o.status === 'DELIVERED' ? ratingFormHtml(o) : '') +
+      `</div>`;
+  }).join('')}</div>`;
+}
+
+function bindOrderCards(root) {
+  root.querySelectorAll('.history-item').forEach(el => {
+    const order = state.historyOrders.find(o => o.id === el.dataset.order);
+    if (order && order.status === 'DELIVERED') bindRatingForm(el, order);
+  });
+  root.querySelectorAll('.reorder-btn').forEach(btn =>
+    btn.addEventListener('click', () => { closeSettings(); reorderOrder(btn.dataset.order); }));
+}
+
+function renderSettingsHistory() {
+  $('settingsBody').innerHTML = '<div class="settings-body">' + orderCardsHtml(state.historyOrders, false) + '</div>';
+  bindOrderCards($('settingsBody'));
+}
+
+function renderSettingsFeedback() {
+  const delivered = state.historyOrders.filter(o => o.status === 'DELIVERED');
+  $('settingsBody').innerHTML = '<div class="settings-body">' +
+    '<p class="muted">Rate your completed orders (1–5 stars + optional feedback). You can update a rating anytime.</p>' +
+    orderCardsHtml(delivered, true) + '</div>';
+  bindOrderCards($('settingsBody'));
+}
+
+function renderDashboard() {
+  const orders = state.historyOrders;
+  const ref = state.referData || {};
+  const cart = state.cart || {};
+  const spent = orders.reduce((s, o) => s + (o.total || 0), 0);
+  const saved = orders.reduce((s, o) => s + (o.discount || 0), 0);
+  const delivered = orders.filter(o => o.status === 'DELIVERED');
+  const rated = delivered.filter(o => o.feedback);
+  const avg = rated.length ? (rated.reduce((s, o) => s + o.feedback.rating, 0) / rated.length).toFixed(1) : '—';
+  const active = orders.find(o => o.id === state.activeOrderId);
+  $('settingsBody').innerHTML = `<div class="settings-body">
+    <div class="dashboard-grid">
+      <div class="dashboard-card"><b>${orders.length}</b><span>Orders placed</span></div>
+      <div class="dashboard-card"><b>₹${spent}</b><span>Total spent</span></div>
+      <div class="dashboard-card"><b>${delivered.length}</b><span>Delivered</span></div>
+      <div class="dashboard-card"><b>₹${saved}</b><span>Referral discounts saved</span></div>
+      <div class="dashboard-card"><b>${ref.available_discounts ?? 0}</b><span>20% vouchers ready</span></div>
+      <div class="dashboard-card"><b>${avg}${avg !== '—' ? '★' : ''}</b><span>Your average rating</span></div>
+    </div>
+    <p class="muted">Cart: ${cart.item_count || 0} item(s)${cart.total ? ` · ₹${cart.total}` : ''} · ` +
+      `Active order: ${active ? `${escapeHtml(active.id)} (${escapeHtml(active.status.replaceAll('_', ' '))})` : 'none'}</p>
+    <p class="muted">Account: ${escapeHtml(state.userName || 'Twiggy User')} · ${escapeHtml(state.prefs.city)} · ` +
+      `${escapeHtml(state.prefs.diet)} · allergens: ${escapeHtml((state.prefs.allergens || []).join(', ') || 'none')} · budget ₹${state.prefs.budget}</p>
+    <p class="muted">Referral code: <code>${escapeHtml(ref.referral_code || '…')}</code> · ` +
+      `${ref.successful_referrals ?? 0} completed referrals · ${ref.next_reward_in ?? 2} more to the next 20% voucher</p>
+    <div class="dialog-actions">
+      <button type="button" class="btn ghost small" id="dashHistoryBtn">View order history</button>
+      <button type="button" class="btn ghost small" id="dashReferBtn">🎁 Refer &amp; earn</button>
+      <button type="button" class="btn ghost small" id="dashSupportBtn">Chat support</button>
+    </div>
+  </div>`;
+  $('dashHistoryBtn').addEventListener('click', () => openSettings('history'));
+  $('dashReferBtn').addEventListener('click', () => { closeSettings(); openReferDialog(); });
+  $('dashSupportBtn').addEventListener('click', () => openSettings('support'));
+}
+
+function renderAbout() {
+  $('settingsBody').innerHTML = `<div class="settings-body">
+    <p><b>Twiggy Genie</b> — order food by talking, with safety guardrails built into every step.</p>
+    <ul class="about-list">
+      <li>Catalogue: 120 restaurants and 3,000 dishes from the supplied dataset, with all official prices untouched.</li>
+      <li>One business layer (FastAPI + SQLite WAL) exposed both as REST and as a bearer-authenticated Streamable HTTP MCP server at <code>/mcp</code>.</li>
+      <li>Code-level guardrails: diet, allergen, closed-restaurant, default-budget and ₹2,000 high-value confirmation checks; injected menu text is stripped at seed time.</li>
+      <li>Orders require a single-use, expiring <code>CF_…</code> preview confirmation after you say yes; live status streams via SSE.</li>
+      <li>Extras: cart history + guarded Reorder, per-order Rate us &amp; feedback, Refer &amp; earn (2 completed referrals = 20% off), Hinglish, voice and group-size ordering.</li>
+    </ul>
+    <p class="muted">Endpoints: <code>/</code> web UI · <code>/mcp</code> MCP · <code>/healthz</code> health · <code>/docs</code> OpenAPI.</p>
+  </div>`;
+}
+
+function supportReply(text) {
+  const q = String(text || '').toLowerCase();
+  const orders = state.historyOrders;
+  const ref = state.referData || {};
+  if (/^(hi|hello|hey|namaste)\b/.test(q)) return 'Namaste! I am the Twiggy Genie helpdesk. Ask me about order status, ETAs, diet & allergens, ratings, referrals or order history — or tap a quick topic below.';
+  if (/cancel|refund|payment|charge/.test(q)) return 'Orders can be cancelled while PLACED or ACCEPTED; once preparing or out for delivery they cannot be cancelled. This is a demo catalogue with dataset prices — no real payment is charged.';
+  if (/refer|discount|voucher|20%|code/.test(q)) return `Your referral code is ${ref.referral_code || '…'} (share link ${location.origin}${ref.share_link || ''}). Every 2 friends who complete their first delivered order earn you a 20% discount, applied automatically at checkout. You currently have ${ref.available_discounts ?? 0} voucher(s) ready and ${ref.successful_referrals ?? 0} completed referrals.`;
+  if (/allerg|diet|veg|jain|egg/.test(q)) return `Your saved diet is ${state.prefs.diet} with allergens: ${(state.prefs.allergens || []).join(', ') || 'none'}. Every search, menu add, cart check and order placement rejects dishes that conflict with these, and cuisine filters fall back safely. Update them any time from Profile in Settings.`;
+  if (/rate|feedback|review|star/.test(q)) return 'Open "Rate us & feedback" in Settings to leave 1–5 stars and a comment on any delivered order. Ratings unlock after delivery and can be updated later.';
+  if (/history|past|previous|reorder/.test(q)) return `You have ${orders.length} past order(s). "Order history" in Settings shows items, totals, status timelines and a guarded Reorder button that re-checks your diet, allergens and budget.`;
+  if (/order|track|deliver|status|where/.test(q)) {
+    const o = orders.find(x => x.id === state.activeOrderId) || orders[0];
+    return o ? `Latest order ${o.id} is ${o.status.replaceAll('_', ' ')} (₹${o.total}). Status advances automatically: PLACED → ACCEPTED → PREPARING → OUT FOR DELIVERY → DELIVERED, streamed live in Order tracking.` : 'You have no orders yet. Use the main Genie chat to place one — it shows a preview first and only orders after you say yes.';
+  }
+  if (/eta|time|minute|late/.test(q)) return 'ETA = dish prep time + travel time calculated by distance from the restaurant to your saved address. You can filter by max ETA in chat ("arrives in 30 minutes") or on the menu.';
+  if (/budget|price|cost|expensive/.test(q)) return `Your default budget is ₹${state.prefs.budget}. Any cart above ₹2,000 explicitly requires confirmation, and catalogue prices are never altered.`;
+  return 'I can help with order status, delivery ETAs, diet & allergen safety, referrals & discounts, ratings, cancellations and order history. Pick a quick topic below, or use the main Genie chat to place a new order.';
+}
+
+function renderSupport() {
+  if (!supportMessages.length) {
+    supportMessages.push({ role: 'assistant', text: 'Hi! I am the Twiggy Genie helpdesk — automated help for your account, orders, safety rules and referrals. For placing a new order, use the main Genie chat.' });
+  }
+  $('settingsBody').innerHTML = `<div class="settings-body">
+    <div id="supportChat" class="support-chat">${supportMessages.map(m =>
+      `<div class="bubble ${m.role}">${escapeHtml(m.text)}</div>`).join('')}</div>
+    <form id="supportForm" class="support-form">
+      <input id="supportInput" autocomplete="off" placeholder="Ask about orders, refunds, diet, referrals…" />
+      <button class="btn primary small" type="submit">Send</button>
+    </form>
+    <div class="support-quick">
+      <button type="button" class="chip" data-support="Where is my order?">Order status</button>
+      <button type="button" class="chip" data-support="How do referrals and 20% discount work?">Referrals</button>
+      <button type="button" class="chip" data-support="How are allergies and diet handled?">Diet &amp; allergens</button>
+      <button type="button" class="chip" data-support="How do I rate my order?">Rate us</button>
+      <button type="button" class="chip" data-support="Can I cancel my order?">Cancellation</button>
+    </div>
+  </div>`;
+  $('supportForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const text = $('supportInput').value.trim();
+    if (!text) return;
+    $('supportInput').value = '';
+    sendSupport(text);
+  });
+  $('settingsBody').querySelectorAll('[data-support]').forEach(btn =>
+    btn.addEventListener('click', () => sendSupport(btn.dataset.support)));
+  const chat = $('supportChat');
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function sendSupport(text) {
+  supportMessages.push({ role: 'user', text });
+  supportMessages.push({ role: 'assistant', text: supportReply(text) });
+  renderSupport();
+}
+
+$('settingsMenu').addEventListener('click', e => {
+  const btn = e.target.closest('.settings-item');
+  if (btn) openSettings(btn.dataset.settings);
+});
+$('settingsCloseBtn').addEventListener('click', closeSettings);
+$('settingsDialog').addEventListener('click', e => { if (e.target === $('settingsDialog')) closeSettings(); });
 
 updateAuthUI();
 if (state.token) { loadProfile(); loadHistory(); loadReferrals(); startOrderStream(); }

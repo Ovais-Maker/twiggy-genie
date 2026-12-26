@@ -53,6 +53,8 @@ Every **DELIVERED** order gets a **Rate us & feedback** form (1–5 stars + up t
 
 Click **🎁 Refer & earn** (header or Profile panel) to open the referral pop-up: it shows your unique `TG_…` code, share link (`/?ref=CODE`), progress, 20% discount vouchers, referral history and a field to apply a friend's code. Every **2 referred friends who complete their first delivered order** grant one **20% discount** voucher, automatically applied to the referrer's next order preview and checkout (stored with the confirmation id and order). Signing up via `/?ref=CODE` or entering a code at signup / inside the pop-up links the referral once; self-referrals and invalid codes are rejected.
 
+The right-side **Settings** menu opens **Dashboard** (orders, spend, savings, vouchers, rating average, active order and account snapshot), **About us**, **Profile** (the profile editor), **Order history** (items, status trail and guarded Reorder), **Rate us & feedback** (1–5 stars and comments for delivered orders) and **Chat support** (account-aware automated helpdesk for order status, ETAs, diet/allergens, referrals, cancellations and ratings).
+
 The `/api/eval/token` contract accepts `diet` (`veg`, `jain`, `eggetarian`, `nonveg`), `allergens`, `city`, `budget` (and optional `address`, `lat`, `lng`) and returns `{"token":"..."}`. Every call creates a fresh, isolated user.
 
 ## Connect an MCP client
@@ -149,9 +151,9 @@ The script creates a fresh eval user per intent, chats through `/api/genie/chat`
 | Task success | **40/40 (100%)** |
 | Constraint violations | **0** |
 | Avg tool calls / turn | 5.03 |
-| Avg / p95 latency (local) | 49.2 ms / 77.1 ms |
+| Avg / p95 latency (local) | 29.9 ms / 47.6 ms |
 | Cost | $0 (deterministic planner, no LLM key) |
-| Wall clock | 2.3 s |
+| Wall clock | 1.4 s |
 
 These are local-loopback numbers with the deterministic planner, not hosted-service latency. No LLM key was available in the build environment; the optional LLM planner path is implemented but not included in these metrics.
 
@@ -181,7 +183,7 @@ The model proposes a plan via a `submit_plan` tool call; execution still goes th
 - **Docker:** `docker build -t twiggy-genie . && docker run -p 8000:8000 -e PORT=8000 twiggy-genie`
 - **Render:** create a Web Service from `render.yaml` (or use `Procfile`: `web: uvicorn app.main:app --host 0.0.0.0 --port $PORT`).
 - **Railway/Fly:** buildpack/Python, start `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
-- Set `PORT` if the host requires it. SQLite lives at `TWIGGY_DB_PATH` (default `data/twiggy.db`; Docker uses `/app/data/twiggy.db`; `render.yaml` uses `/opt/render/project/src/data/twiggy.db`). Free cloud tiers have ephemeral filesystems, so the web UI detects an invalid (401) token after an instance recycle and mints a fresh eval token automatically. Use a single instance/volume for durable local SQLite; multiple replicas need Postgres and a shared session/agent store.
+- Set `PORT` if the host requires it. SQLite lives at `TWIGGY_DB_PATH` (default `data/twiggy.db`; Docker uses `/app/data/twiggy.db`; `render.yaml` uses `/opt/render/project/src/data/twiggy.db`). Free cloud tiers have ephemeral filesystems, so accounts and orders can reset when an instance recycles; the web UI clears an invalid (401) token and asks you to sign up or log in again. Use a single instance/volume for durable local SQLite; multiple replicas need Postgres and a shared session/agent store.
 
 ## Layout
 
@@ -227,6 +229,7 @@ ARCHITECTURE.md
 | Per-user cart history panel + `/api/cart/history` + Reorder | Complete |
 | Rate us + feedback on every delivered order (`/api/orders/{id}/feedback`) | Complete |
 | Refer & earn pop-up: 2 completed referrals → 20% discount + history (`/api/referrals`) | Complete |
+| Right-side Settings menu (dashboard, about us, profile, order history, rate & feedback, chat support) | Complete |
 | Bonus: Hinglish + voice in/out | Complete |
 | Bonus: group-size ordering ("for N people", "party of N", Hinglish "N logon ke liye") | Complete |
 | Bonus: split-bill group orders, time/weather suggestions | Not implemented |

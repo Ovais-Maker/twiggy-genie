@@ -85,7 +85,8 @@ class LiveCheck:
 
         status, text, _ = self.request("GET", "/")
         self.ok("GET / web UI", status == 200 and "Twiggy Genie" in text
-                and "Cart history" in text and "referDialog" in text)
+                and "Cart history" in text and "referDialog" in text
+                and "settingsDialog" in text and "Chat support" in text)
 
         status, _, headers = self.request("GET", "/favicon.ico")
         self.ok("GET /favicon.ico", status == 200 and "image/svg+xml" in headers.get("content-type", ""))

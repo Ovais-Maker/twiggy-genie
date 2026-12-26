@@ -128,3 +128,25 @@ dialog form { display: flex; flex-direction: column; gap: 9px; }
 dialog h2 { margin: 0 0 6px; font-size: 17px; }
 .dialog-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; }
 @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } .tagline { display: none; } }
+
+.settings-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.settings-item { display: flex; align-items: center; gap: 8px; text-align: left; padding: 9px 10px; border: 1px solid var(--line); border-radius: 9px; background: #1b232d; color: var(--text); cursor: pointer; font: inherit; font-size: 12px; }
+.settings-item:hover, .settings-item.active { border-color: var(--accent); background: #242c36; }
+.settings-item span { font-size: 15px; }
+#settingsDialog { width: min(560px, 94vw); max-width: 560px; max-height: 86vh; overflow-y: auto; }
+#referDialog { width: min(520px, 94vw); }
+#settingsDialog .settings-body { font-size: 13px; line-height: 1.55; }
+.dashboard-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 10px 0; }
+.dashboard-card { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #1b232d; }
+.dashboard-card b { display: block; font-size: 20px; color: var(--accent2); }
+.dashboard-card span { font-size: 11px; color: var(--muted); }
+.settings-list { display: flex; flex-direction: column; gap: 10px; max-height: 52vh; overflow-y: auto; }
+.settings-list .history-item, .settings-list .rate-box { background: #1b232d; }
+.settings-list .feedback-input { width: 100%; margin-bottom: 6px; font-size: 12px; padding: 6px 8px; }
+.about-list { margin: 10px 0; padding-left: 18px; }
+.about-list li { margin-bottom: 6px; }
+.support-chat { display: flex; flex-direction: column; gap: 8px; max-height: 42vh; overflow-y: auto; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #0d1117; }
+.support-chat .bubble { max-width: 88%; font-size: 13px; padding: 9px 12px; }
+.support-form { display: flex; gap: 8px; margin-top: 10px; }
+.support-form input { flex: 1; margin-bottom: 0; }
+.support-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
