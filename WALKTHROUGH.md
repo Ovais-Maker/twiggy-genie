@@ -49,7 +49,7 @@ Open `/` in the browser (incognito works — click **Sign up** first; there are 
 
 - `app/agent.py:191-295` `parse_plan`: deterministic, zero-cost intent parser producing `Plan(action=clarify|order|confirm|edit|track|usual|cancel, ...)`. **Ask-vs-act rule:** `clarify` when there is no actionable food cue or on safety/₹2,000 conflict; `order` only previews; `confirm` only on an explicit "yes"; `edit` handles follow-ups like "make it two"; `place_order` is never the first turn.
 - `app/agent.py:317-411` `Genie`: `call_tool` (`:332-359`) invokes the **same MCP server** via `MCP_SERVER._tool_manager.call_tool`, unwraps FastMCP's `(content, structured)` tuple, sets the `ContextVar` for that user, and emits `tool_call` / `tool_result` SSE events. `say` (`:378-383`) emits word-level `token` events. `run` (`:385-411`) emits `done` with `tool_calls`, `usage` and `confirmation_id`.
-- `app/main.py:306-340` `/api/genie/chat` is the single SSE endpoint; `web/app.js:301-306,460-513` renders the streamed text and the `#trace` tool-call list.
+- `app/main.py:325-...` `/api/genie/chat` is the single SSE endpoint; `web/app.js:301-306,460-513` renders the streamed text and the `#trace` tool-call list.
 - `app/agent.py:110-128` `SessionState`: in-memory multi-turn state (preferences, cart view, confirmation id). `usual` replays the last safe order; Hinglish normalisation at `app/agent.py:74`.
 - **Optional LLM path** (`app/llm.py:50`, `merge_llm_plan` at `app/agent.py:296`): an OpenAI-compatible planner gated by `GENIE_LLM_API_KEY`; even when enabled it only proposes a plan, all side effects still go through guarded MCP tools. Not exercised in the published eval (no key available), so cost is **$0.00**.
 
@@ -68,6 +68,6 @@ Open `/` in the browser (incognito works — click **Sign up** first; there are 
 
 ## 6. 1 min — submission checklist
 
-- GitHub: `https://github.com/Ovais-Maker/twiggy-genie` — genuine commits on 5 distinct days (21, 22, 23, 24, 25 Dec); no secrets in the repo.
+- GitHub: `https://github.com/Ovais-Maker/twiggy-genie` — genuine commits on 6 distinct days (21–26 Dec); no secrets in the repo.
 - Live: `https://twiggy-genie-rbmp.onrender.com` — `/` UI, `/mcp`, `/healthz`; keep-alive cron every 10 min; works in incognito (sign up first).
 - Docs: `README.md` (setup, `.env.example`, test-login note, feature status, eval metrics, AI usage log), `ARCHITECTURE.md` (Mermaid diagram, data model, trade-offs), `WALKTHROUGH.md` (this guide), exact endpoints & tool names in `README.md`.
