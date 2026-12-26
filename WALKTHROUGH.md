@@ -7,10 +7,11 @@ Use this as a run-of-show for the live code walkthrough. Repo: `https://github.c
 > "Twiggy Genie is a FastAPI + SQLite food-ordering API over the 120-restaurant / 3,000-dish dataset, exposed both as REST and as a bearer-authenticated Streamable HTTP MCP server, with a streaming web agent that only places an order after an explicit confirmation id."
 
 Open `/` in the browser (incognito works — click **Sign up** first; there are no shared seeded accounts). Point at:
-- auth gate + **Sign up / Log in / Log out** (`web/index.html`, `web/app.js:21-72,591-640`)
-- **Profile** panel with **Edit profile** (`web/app.js:113-129,646-682`)
-- **Cart history** panel (`web/app.js:137-265`, `GET /api/cart/history`): per-user past carts with items, status timeline, Rate us & feedback, and Reorder
-- **Browse menu** and **Send** (`web/app.js:370-435,436-489`)
+- auth gate + **Sign up / Log in / Log out** (`web/index.html`, `web/app.js:23-78,606-655`)
+- **Profile** panel with **Edit profile** (`web/app.js:126-144,664-697`)
+- **Cart history** panel (`web/app.js:150-278`, `GET /api/cart/history`): per-user past carts with items, status timeline, Rate us & feedback, and Reorder
+- **🎁 Refer & earn** pop-up (`web/app.js:711-793`, `GET /api/referrals`): code, share link, 20% vouchers and referral history
+- **Browse menu** and **Send** (`web/app.js:385-450,451-504`)
 
 ## 1. 3 min — data and auth foundation
 
@@ -20,7 +21,7 @@ Open `/` in the browser (incognito works — click **Sign up** first; there are 
 - `app/main.py:45-61`: `mcp_bearer_auth` middleware wraps **every** `/mcp` request including the long-lived SSE GET, sets `auth.current_user_id` in a `ContextVar`, and resets it in `finally`.
 - `app/main.py:77-94`: exact `/api/eval/token` contract → `{"token": "tg_…"}`, fresh isolated user. The UI deliberately does **not** call this endpoint; it is for the hidden harness.
 
-**Profile editor (newest feature):** `app/models.py:35-44` `ProfileUpdate` bounds (`budget` 1..100000), `app/main.py:134-166` `PATCH /api/profile` normalises diet/allergens/city, rejects invalid diet or empty city, and re-centres lat/lng when the city changes; `web/app.js:646-682` opens a modal (`#profileDialog`), calls `PATCH`, re-renders profile, cancels any stale `CF_…` preview and refreshes the menu. `tests/test_api_and_mcp.py::test_update_profile` covers normalisation, coordinates and 400/422 validation.
+**Profile editor (newest feature):** `app/models.py:35-44` `ProfileUpdate` bounds (`budget` 1..100000), `app/main.py:134-166` `PATCH /api/profile` normalises diet/allergens/city, rejects invalid diet or empty city, and re-centres lat/lng when the city changes; `web/app.js:664-697` opens a modal (`#profileDialog`), calls `PATCH`, re-renders profile, cancels any stale `CF_…` preview and refreshes the menu. `tests/test_api_and_mcp.py::test_update_profile` covers normalisation, coordinates and 400/422 validation.
 
 ## 2. 4 min — one business layer, two transports
 
@@ -29,8 +30,9 @@ Open `/` in the browser (incognito works — click **Sign up** first; there are 
 - `add_to_cart` (`:342`), `view_cart` (`:324`), `validate_cart` (`:412`): cart is per `user_id`, all additions go through `guards.check_dish`.
 - **Confirmation contract:** `preview_order` (`:432-468`) stores `CF_…` in SQLite bound to `user_id`, `cart_fingerprint(items)` and `total`, TTL 600 s. `place_order` (`:471-510`) checks existence, ownership, single-use, expiry, re-validates the cart and fingerprint, then inserts `orders` + `order_events` and clears the cart in one transaction. You cannot place an order without a valid unexpired `confirmation_id`.
 - `advance_orders` / `track_order` (`:523-562`) simulate `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED` on a clock (10/25/45/70 s); `main.py:264-287` streams `/api/orders/stream` SSE (G3).
-- **Cart history:** `commerce.cart_history` (`app/commerce.py:571-577`) + `GET /api/cart/history` (`app/main.py:219-221`) return only the authenticated user's live cart and past carts (stored as orders with items, status and event trail). The UI loads it on login (`web/app.js:74-95`), clears it on logout, refreshes on order events and offers a guarded **Reorder**.
-- **Ratings & feedback:** `order_feedback` table (`app/db.py:120-127`), `commerce.submit_feedback` (`app/commerce.py:595-618`) and `POST /api/orders/{id}/feedback` (`app/main.py:299-301`) accept 1–5 stars + ≤1,000 chars only for a `DELIVERED` order owned by the caller; `_order_dict` (`:513`) attaches `feedback` to each order. The UI renders the form in both **Order tracking** and **Cart history** for every delivered order and allows updating it (`web/app.js:147-235,422-435`).
+- **Cart history:** `commerce.cart_history` (`app/commerce.py:592-598`) + `GET /api/cart/history` (`app/main.py:226-228`) return only the authenticated user's live cart and past carts (stored as orders with items, status and event trail). The UI loads it on login (`web/app.js:86-108`), clears it on logout, refreshes on order events and offers a guarded **Reorder**.
+- **Ratings & feedback:** `order_feedback` table (`app/db.py:124-131`), `commerce.submit_feedback` (`app/commerce.py:616-639`) and `POST /api/orders/{id}/feedback` (`app/main.py:306-308`) accept 1–5 stars + ≤1,000 chars only for a `DELIVERED` order owned by the caller; `_order_dict` (`:513`) attaches `feedback` to each order. The UI renders the form in both **Order tracking** and **Cart history** for every delivered order and allows updating it (`web/app.js:160-249,437-450`).
+- **Refer & earn:** `users.referral_code`, `referrals`, `referral_rewards` (`app/db.py:42,133-153`) plus `_migrate` (`:170-183`) for pre-existing DBs. `db.create_user` (`:313`) mints a unique `TG_…` code and links a referee once; `commerce.sync_referrals` (`:654`) marks a referral completed when the friend's first order reaches `DELIVERED` and grants one 20% voucher per 2 completed referrals. `preview_order` (`:432`) binds the discount + `reward_id` into `CF_…`, `place_order` (`:481`) re-checks reward availability and records `orders.discount`; `referral_summary` / `apply_referral_code` (`:681,712`) back `GET /api/referrals` and `POST /api/referrals/apply`. The pop-up (`web/app.js:711-793`) refreshes on open and on order events; `/?ref=CODE` pre-fills signup. `tests/test_api_and_mcp.py::test_refer_and_earn_discount_and_history` and `::test_legacy_db_migration` cover the full milestone/discount flow and migration.
 - `app/mcp_server.py:25-...`: `FastMCP("Twiggy Genie", streamable_http_path="/mcp", ...)`, 13 typed tools with `Annotated`/Pydantic schemas (8 required + `set_cart_quantity`, `remove_from_cart`, `clear_cart`, `list_orders`, `get_profile`). Mounted in `app/main.py` (`create_mcp_server()` + `streamable_http_app()`).
 - `TransportSecuritySettings(enable_dns_rebinding_protection=False)` at `app/mcp_server.py:32-35` — deliberate: FastMCP's localhost Host check caused HTTP 421 on the remote Render hostname; bearer auth is enforced by our middleware instead.
 
@@ -53,7 +55,7 @@ Open `/` in the browser (incognito works — click **Sign up** first; there are 
 
 ## 5. 3 min — evaluation, failures fixed, and trade-offs
 
-- `scripts/eval.py` → 40 intents across success, violations, tool calls, latency and cost; `eval-results.json` has **40/40, 0 violations, 5.03 avg tool calls, 30.5 ms avg / 49.0 ms p95, $0.00**. `scripts/verify_live.py` → **39/39** against the deployed URL. `python -m pytest -q` → **41 passed**.
+- `scripts/eval.py` → 40 intents across success, violations, tool calls, latency and cost; `eval-results.json` has **40/40, 0 violations, 5.03 avg tool calls, 49.2 ms avg / 77.1 ms p95, $0.00**. `scripts/verify_live.py` → **42/42** against the deployed URL. `python -m pytest -q` → **43 passed**.
 - **Failure story worth telling:** eval intent 15 ("chicken biryani for two" in Delhi) failed because the cuisine filter `Biryani` returned no matches; fixed with a citywide fallback and dish-name `EXISTS` matching in `commerce.search_restaurants`. Other real fixes: FastMCP `(content, structured)` tuple unwrapping in `Genie.call_tool`, a false-positive eval check after the confirmation turn, and the `/mcp` 421 Host-header fix.
 - **Honest trade-offs / not implemented:**
   - Free-tier SQLite is ephemeral (`TWIGGY_DB_PATH=/tmp/twiggy.db` on Render); accounts, carts and in-memory sessions can reset on recycle. Scale-out needs shared state.

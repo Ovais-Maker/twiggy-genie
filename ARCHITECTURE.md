@@ -9,7 +9,7 @@ flowchart LR
   API -->|/mcp Streamable HTTP| M
   M --> C
   C --> G[guards.py]
-  C --> D[(SQLite: users, carts, confirmations, orders)]
+  C --> D[(SQLite: users, carts, confirmations, orders, feedback, referrals)]
   C --> S[sanitize.py at seed time]
   A -->|optional proposal| L[llm.py]
 ```
@@ -18,13 +18,16 @@ flowchart LR
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `users` | `id`, `email` (unique), `password_hash`, `password_salt`, `token_hash` (unique), `diet`, `allergens` (JSON), `city`, `address`, `lat`, `lng`, `budget` | Only SHA-256 of bearer tokens is stored; passwords use `scrypt` + per-user salt. |
+| `users` | `id`, `email` (unique), `password_hash`, `password_salt`, `token_hash` (unique), `diet`, `allergens` (JSON), `city`, `address`, `lat`, `lng`, `budget`, `referral_code` (unique `TG_…`) | Only SHA-256 of bearer tokens is stored; passwords use `scrypt` + per-user salt. |
 | `restaurants` | `id`, `city`, `cuisine`, `description`, `safe_description`, `injection_removed`, `lat`, `lng`, `rating`, `open_hours`, `is_open`, `price_band` | Seeded from `dataset/twiggy_genie_v1` with original IDs (`R001`…). Injection lines are stripped into `safe_description`. |
 | `dishes` | `id`, `restaurant_id` → `restaurants`, `veg_type`, `jain_friendly`, `spice_level`, `allergens` (JSON), `price`, `prep_minutes`, `rating` | Original IDs (`D0001`…). |
 | `cart_items` | (`user_id`, `dish_id`) PK, `quantity`, `confirmed`, `updated_at` | One active cart per user; `confirmed` marks lines covered by a preview. |
-| `confirmations` | `id` (`CF_…`), `user_id`, `cart_hash`, `total`, `created_at`, `expires_at`, `used_at` | Single-use capability bound to user + cart fingerprint + 600 s TTL. |
-| `orders` | `id`, `user_id`, `restaurant_id`, `items` (JSON snapshot), `total`, `status`, `address`, `confirmation_id`, stage timestamps | Snapshot of items at placement; immutable after placement except status/timestamps. |
+| `confirmations` | `id` (`CF_…`), `user_id`, `cart_hash`, `total`, `discount`, `reward_id`, `created_at`, `expires_at`, `used_at` | Single-use capability bound to user + cart fingerprint + 600 s TTL; carries any referral discount. |
+| `orders` | `id`, `user_id`, `restaurant_id`, `items` (JSON snapshot), `total`, `discount`, `status`, `address`, `confirmation_id`, stage timestamps | Snapshot of items at placement; immutable after placement except status/timestamps. |
 | `order_events` | `id`, `order_id` → `orders`, `status`, `at` | Append-only lifecycle history for `track_order` and SSE. |
+| `order_feedback` | `order_id` PK → `orders`, `user_id`, `rating` (1–5), `feedback`, `created_at` | One upsertable rating + comment per delivered order, shown in tracking and cart history. |
+| `referrals` | `id`, `referrer_id`, `referred_id` (unique), `code`, `created_at`, `completed_at`, `first_order_id` | A referral completes only when the friend's first order is delivered. |
+| `referral_rewards` | `id` (`RW_…`), `user_id`, `milestone`, `percent` (20), `status` (`AVAILABLE`/`USED`), `created_at`, `used_order_id` | One 20% voucher per 2 completed referrals; applied automatically at preview/checkout. |
 
 ## One business layer
 

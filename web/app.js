@@ -14,6 +14,8 @@ const state = {
   historyOrders: [],
   speak: false,
   authMode: 'signup',
+  pendingReferralCode: '',
+  referData: null,
 };
 
 localStorage.setItem('twiggy_session', state.sessionId);
@@ -25,6 +27,8 @@ function updateAuthUI() {
   $('loginBtn').hidden = loggedIn;
   $('signupBtn').hidden = loggedIn;
   $('logoutBtn').hidden = !loggedIn;
+  $('referBtn').hidden = !loggedIn;
+  $('referTeaser').hidden = !loggedIn;
   $('authUser').hidden = !loggedIn;
   $('authUser').textContent = state.userName;
 }
@@ -60,6 +64,14 @@ function clearSession() {
   $('history').innerHTML = '<p class="muted">Log in to see your past carts and orders.</p>';
   $('historyMessage').textContent = '';
   $('historyMessage').classList.remove('err');
+  state.referData = null;
+  $('referCode').textContent = '…';
+  $('referShare').textContent = '';
+  $('referProgress').textContent = '';
+  $('referRewards').innerHTML = '<p class="muted">Log in to view your vouchers.</p>';
+  $('referHistory').innerHTML = '<p class="muted">Log in to view your referral history.</p>';
+  $('applyReferMsg').textContent = '';
+  $('applyReferMsg').classList.remove('err');
   switchView('chat');
   updateAuthUI();
 }
@@ -90,6 +102,7 @@ function setToken(token, profile) {
   updateAuthUI();
   loadProfile();
   loadHistory();
+  loadReferrals();
   startOrderStream();
   if (!$('menuView').hidden) loadRestaurants();
 }
@@ -341,7 +354,8 @@ async function previewDirectOrder() {
     const preview = await api('/api/orders/preview', { method: 'POST' });
     if (preview.ok === false) { renderCartActions(preview.message || preview.code, true); return; }
     state.confirmationId = preview.confirmation_id;
-    renderCartActions(`Preview ${preview.confirmation_id} · ETA ~${preview.estimated_delivery_minutes} min · reply by placing the order.`);
+    const discount = preview.discount ? ` · 🎁 20% referral discount −₹${preview.discount} (total ₹${preview.total})` : '';
+    renderCartActions(`Preview ${preview.confirmation_id} · ETA ~${preview.estimated_delivery_minutes} min · total ₹${preview.total}${discount} · reply by placing the order.`);
   } catch (e) { renderCartActions(e.message, true); }
 }
 
@@ -356,6 +370,7 @@ async function placeDirectOrder() {
     renderOrder(placed.order);
     startOrderStream();
     await loadHistory();
+    loadReferrals();
     renderCartActions(`Order ${placed.order.id} placed (${placed.order.status}).`);
   } catch (e) { renderCartActions(e.message, true); }
 }
@@ -470,7 +485,7 @@ async function sendMessage(text) {
           const el = [...document.querySelectorAll('.trace-item')].reverse().find(x => x.dataset.tool === event.name && !x.classList.contains('ok') && !x.classList.contains('err'));
           if (el) { el.classList.add(event.ok ? 'ok' : 'err'); el.title = event.summary || ''; el.innerHTML += `<span> → ${escapeHtml(event.summary || '')}</span>`; }
         } else if (event.type === 'cart') renderCart(event.cart);
-        else if (event.type === 'order') { renderOrder(event.order); loadHistory(); startOrderStream(); }
+        else if (event.type === 'order') { renderOrder(event.order); loadHistory(); loadReferrals(); startOrderStream(); }
         else if (event.type === 'done') {
           done = event;
           if (state.speak) speakText(event.answer);
@@ -497,7 +512,7 @@ function startOrderStream() {
   es.onopen = () => $('liveDot').classList.add('live');
   es.onmessage = (e) => {
     const event = JSON.parse(e.data);
-    if (event.type === 'order') { renderOrder(event.order); loadHistory(); }
+    if (event.type === 'order') { renderOrder(event.order); loadHistory(); loadReferrals(); }
   };
   es.onerror = async () => {
     $('liveDot').classList.remove('live');
@@ -592,7 +607,8 @@ function openAuth(mode) {
   state.authMode = mode;
   $('authTitle').textContent = mode === 'signup' ? 'Create your account' : 'Welcome back — log in';
   $('signupFields').hidden = mode !== 'signup';
-  $('authMessage').textContent = '';
+  $('authReferral').value = state.pendingReferralCode;
+  $('authMessage').textContent = state.pendingReferralCode ? `Invited with code ${state.pendingReferralCode}.` : '';
   $('authDialog').showModal();
   $('authEmail').focus();
 }
@@ -607,12 +623,14 @@ async function auth() {
         diet: $('authDiet').value,
         city: $('authCity').value.trim() || 'Bengaluru',
         allergens: $('authAllergens').value.split(',').map(s => s.trim()).filter(Boolean),
+        referral_code: $('authReferral').value.trim().toUpperCase() || state.pendingReferralCode || undefined,
       }
     : { email, password };
   try {
     const path = state.authMode === 'signup' ? '/api/auth/signup' : '/api/auth/login';
     const data = await api(path, { method: 'POST', body: JSON.stringify(body) });
     $('authPassword').value = '';
+    state.pendingReferralCode = '';
     setToken(data.token, data.profile);
     $('authDialog').close();
   } catch (e) { $('authMessage').textContent = e.message; }
@@ -689,5 +707,90 @@ $('profileSaveBtn').addEventListener('click', saveProfile);
 $('profileDialog').addEventListener('click', e => { if (e.target === $('profileDialog')) closeProfileEditor(); });
 $('profileForm').addEventListener('submit', e => { e.preventDefault(); saveProfile(); });
 
+// Refer & earn: 2 completed referrals = one 20% discount voucher.
+async function loadReferrals() {
+  if (!state.token) return;
+  try {
+    const data = await api('/api/referrals');
+    state.referData = data;
+    renderReferrals(data);
+  } catch (e) { $('referProgress').textContent = e.message; }
+}
+
+function renderReferrals(data) {
+  $('referCode').textContent = data.referral_code || '…';
+  $('referShare').textContent = `Share link: ${location.origin}${data.share_link || ''}`;
+  if (data.available_discounts > 0) {
+    $('referProgress').innerHTML =
+      `<b>${data.available_discounts} × 20% discount ready!</b> Applied automatically on your next order. ` +
+      `${data.successful_referrals} completed referrals · ${data.next_reward_in} more for the next voucher.`;
+  } else {
+    $('referProgress').innerHTML =
+      `${data.successful_referrals} completed referral${data.successful_referrals === 1 ? '' : 's'} · ` +
+      `<b>${data.next_reward_in} more</b> to unlock your next 20% discount.`;
+  }
+  $('referRewards').innerHTML = data.rewards.length
+    ? data.rewards.map(r => `<div class="refer-entry"><span>${r.percent}% off · earned after ${r.milestone} friends` +
+        `${r.used_order_id ? ` · used on ${escapeHtml(r.used_order_id)}` : ''}</span>` +
+        `<span class="pill">${escapeHtml(r.status.toLowerCase())}</span></div>`).join('')
+    : '<p class="muted">No vouchers yet — complete 2 referrals to earn 20% off.</p>';
+  $('referHistory').innerHTML = data.history.length
+    ? data.history.map(h => {
+        const done = !!h.completed_at;
+        return `<div class="refer-entry"><span><b>${escapeHtml(h.friend_name || 'Friend')}</b> · ${escapeHtml(h.code)}` +
+          `<br><span class="muted">${escapeHtml(formatStamp(h.created_at))}${done ? ` · first order ${escapeHtml(h.first_order_id || '')}` : ''}</span></span>` +
+          `<span class="pill">${done ? 'Completed ✓' : 'Awaiting first order'}</span></div>`;
+      }).join('')
+    : '<p class="muted">No referrals yet. Share your code above!</p>';
+}
+
+function openReferDialog() {
+  if (!requireAuth('Please log in to use Refer & earn.')) return;
+  $('applyReferMsg').textContent = '';
+  $('applyReferMsg').classList.remove('err');
+  if (state.referData) renderReferrals(state.referData);
+  $('referDialog').showModal();
+  loadReferrals();
+}
+
+function closeReferDialog() {
+  $('referDialog').close();
+  $('applyReferMsg').textContent = '';
+}
+
+async function copyReferCode() {
+  const code = $('referCode').textContent.trim();
+  if (!code || code === '…') return;
+  try { await navigator.clipboard.writeText(code); $('applyReferMsg').textContent = `Copied ${code}!`; }
+  catch (_) { $('applyReferMsg').textContent = `Your code: ${code}`; }
+  $('applyReferMsg').classList.remove('err');
+}
+
+async function applyReferral() {
+  const code = $('applyReferCode').value.trim();
+  const msg = $('applyReferMsg');
+  try {
+    const res = await api('/api/referrals/apply', { method: 'POST', body: JSON.stringify({ code }) });
+    msg.textContent = res.ok === false ? (res.message || res.code) : res.message;
+    msg.classList.toggle('err', res.ok === false);
+    if (res.ok !== false) { $('applyReferCode').value = ''; state.pendingReferralCode = ''; await loadReferrals(); }
+  } catch (e) { msg.textContent = e.message; msg.classList.add('err'); }
+}
+
+$('referBtn').addEventListener('click', openReferDialog);
+$('referTeaser').addEventListener('click', openReferDialog);
+$('referCloseBtn').addEventListener('click', closeReferDialog);
+$('referCancelBtn').addEventListener('click', closeReferDialog);
+$('referDialog').addEventListener('click', e => { if (e.target === $('referDialog')) closeReferDialog(); });
+$('copyReferBtn').addEventListener('click', copyReferCode);
+$('applyReferBtn').addEventListener('click', applyReferral);
+
+const refParam = new URLSearchParams(location.search).get('ref');
+if (refParam) {
+  state.pendingReferralCode = refParam.trim().toUpperCase();
+  history.replaceState(null, '', location.pathname);
+  $('authReferral').value = state.pendingReferralCode;
+}
+
 updateAuthUI();
-if (state.token) { loadProfile(); loadHistory(); startOrderStream(); }
+if (state.token) { loadProfile(); loadHistory(); loadReferrals(); startOrderStream(); }

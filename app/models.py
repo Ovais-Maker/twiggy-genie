@@ -11,6 +11,7 @@ class EvalTokenRequest(BaseModel):
     city: str = "Bengaluru"
     budget: int = 500
     address: str | None = None
+    referral_code: str | None = None
     profile: dict[str, Any] | None = None
 
 
@@ -25,6 +26,7 @@ class SignupRequest(BaseModel):
     budget: int = 500
     lat: float | None = None
     lng: float | None = None
+    referral_code: str | None = None
 
 
 class LoginRequest(BaseModel):
@@ -61,6 +63,10 @@ class PlaceOrderRequest(BaseModel):
 class FeedbackRequest(BaseModel):
     rating: int = Field(ge=1, le=5)
     feedback: str = Field(default="", max_length=1000)
+
+
+class ReferralApplyRequest(BaseModel):
+    code: str
 
 
 class ChatRequest(BaseModel):

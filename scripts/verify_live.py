@@ -84,7 +84,8 @@ class LiveCheck:
         self.ok("GET /healthz", status == 200 and json.loads(text).get("ok"), text.strip())
 
         status, text, _ = self.request("GET", "/")
-        self.ok("GET / web UI", status == 200 and "Twiggy Genie" in text and "Cart history" in text)
+        self.ok("GET / web UI", status == 200 and "Twiggy Genie" in text
+                and "Cart history" in text and "referDialog" in text)
 
         status, _, headers = self.request("GET", "/favicon.ico")
         self.ok("GET /favicon.ico", status == 200 and "image/svg+xml" in headers.get("content-type", ""))
@@ -100,6 +101,20 @@ class LiveCheck:
             status == 200 and hist.get("orders") == [] and hist.get("current_cart", {}).get("items") == [],
             f"orders={len(hist.get('orders', []))}",
         )
+        status, _, _ = self.request("GET", "/api/referrals")
+        self.ok("GET /api/referrals requires bearer auth", status == 401, f"HTTP {status}")
+        status, text, _ = self.request("GET", "/api/referrals", token=token)
+        ref = json.loads(text) if status == 200 else {}
+        self.ok(
+            "GET /api/referrals — code, progress and history",
+            status == 200 and str(ref.get("referral_code", "")).startswith("TG_")
+            and ref.get("history") == [] and ref.get("available_discounts") == 0,
+            f"code={ref.get('referral_code')}",
+        )
+        status, text, _ = self.request("POST", "/api/referrals/apply",
+                                       payload={"code": "TG_INVALID"}, token=token)
+        self.ok("apply referral rejects invalid code",
+                status == 200 and json.loads(text).get("code") == "INVALID_REFERRAL_CODE")
         status, text, _ = self.request("GET", "/api/profile", token=token)
         profile = json.loads(text)["profile"]
         self.ok(

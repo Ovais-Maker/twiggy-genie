@@ -12,6 +12,7 @@
     <div class="tagline">Order food by talking. Guardrails built in.</div>
     <div class="header-actions">
       <span id="authUser" class="auth-user" hidden></span>
+      <button id="referBtn" class="btn ghost" hidden>🎁 Refer &amp; earn</button>
       <button id="logoutBtn" class="btn ghost" hidden>Log out</button>
       <button id="loginBtn" class="btn ghost">Log in</button>
       <button id="signupBtn" class="btn primary">Sign up</button>
@@ -101,6 +102,7 @@
       <section class="panel profile-panel">
         <div class="panel-head"><h2>Profile</h2><button id="editProfileBtn" class="btn ghost small">Edit profile</button></div>
         <div id="profile" class="muted">Log in to load your diet, allergies and budget.</div>
+        <button id="referTeaser" class="btn ghost small refer-teaser" hidden>🎁 Refer &amp; earn — 2 friends = 20% off</button>
       </section>
     </aside>
   </main>
@@ -119,6 +121,7 @@
         </select>
         <input id="authCity" placeholder="City" value="Bengaluru" />
         <input id="authAllergens" placeholder="Allergens, e.g. peanut,dairy" />
+        <input id="authReferral" placeholder="Referral code (optional)" />
       </div>
       <div class="dialog-actions">
         <button type="button" id="authCancelBtn" class="btn ghost">Cancel</button>
@@ -154,6 +157,31 @@
       </div>
       <p id="profileMessage" class="muted"></p>
     </form>
+  </dialog>
+
+  <dialog id="referDialog">
+    <button type="button" id="referCloseBtn" class="dialog-x" aria-label="Close refer and earn" title="Close (✕)">✕</button>
+    <h2>🎁 Refer &amp; earn</h2>
+    <p class="muted">Invite friends with your code. For every <b>2 friends who complete their first order</b>, you get a <b>20% discount</b> on your next order — automatically applied at checkout.</p>
+    <div class="refer-code-row">
+      <code id="referCode">…</code>
+      <button type="button" id="copyReferBtn" class="btn ghost small">Copy code</button>
+    </div>
+    <div id="referShare" class="muted refer-share"></div>
+    <div id="referProgress" class="refer-progress"></div>
+    <h3>Your 20% discount vouchers</h3>
+    <div id="referRewards" class="refer-list"><p class="muted">Loading…</p></div>
+    <h3>Referral history</h3>
+    <div id="referHistory" class="refer-list"><p class="muted">Loading…</p></div>
+    <h3>Have a friend's code?</h3>
+    <div class="refer-apply">
+      <input id="applyReferCode" placeholder="TG_XXXXXXXX" maxlength="32" />
+      <button type="button" id="applyReferBtn" class="btn primary small">Apply</button>
+    </div>
+    <p id="applyReferMsg" class="muted"></p>
+    <div class="dialog-actions">
+      <button type="button" id="referCancelBtn" class="btn ghost">Close</button>
+    </div>
   </dialog>
 
   <script src="/static/app.js"></script>

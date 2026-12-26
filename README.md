@@ -51,6 +51,8 @@ The **Cart history** panel loads on login for every account from `GET /api/cart/
 
 Every **DELIVERED** order gets a **Rate us & feedback** form (1–5 stars + up to 1,000 characters) in both **Order tracking** and **Cart history**, saved per order and user via `POST /api/orders/{id}/feedback`. Ratings are rejected until delivery, can be updated later, and appear on the order in history.
 
+Click **🎁 Refer & earn** (header or Profile panel) to open the referral pop-up: it shows your unique `TG_…` code, share link (`/?ref=CODE`), progress, 20% discount vouchers, referral history and a field to apply a friend's code. Every **2 referred friends who complete their first delivered order** grant one **20% discount** voucher, automatically applied to the referrer's next order preview and checkout (stored with the confirmation id and order). Signing up via `/?ref=CODE` or entering a code at signup / inside the pop-up links the referral once; self-referrals and invalid codes are rejected.
+
 The `/api/eval/token` contract accepts `diet` (`veg`, `jain`, `eggetarian`, `nonveg`), `allergens`, `city`, `budget` (and optional `address`, `lat`, `lng`) and returns `{"token":"..."}`. Every call creates a fresh, isolated user.
 
 ## Connect an MCP client
@@ -117,6 +119,7 @@ Auth for all `/api/*` routes except `/api/eval/token`, `/api/auth/*` and `/healt
 | GET | `/api/orders`, `/api/orders/stream` | List / SSE live status (`?token=…`) |
 | GET/POST | `/api/orders/{id}`, `/api/orders/{id}/cancel` | Track / cancel |
 | POST | `/api/orders/{id}/feedback` | 1–5 star rating + feedback on a DELIVERED order |
+| GET/POST | `/api/referrals`, `/api/referrals/apply` | Referral code, progress, 20% vouchers, history; apply a friend's code |
 | POST | `/api/genie/chat` | SSE: `token`, `session_id`, `message`, `history` |
 
 SSE event types: `tool_call`, `tool_result`, `token`, `cart`, `order`, `done`. The web UI renders all of them.
@@ -146,17 +149,17 @@ The script creates a fresh eval user per intent, chats through `/api/genie/chat`
 | Task success | **40/40 (100%)** |
 | Constraint violations | **0** |
 | Avg tool calls / turn | 5.03 |
-| Avg / p95 latency (local) | 41.7 ms / 66.4 ms |
+| Avg / p95 latency (local) | 49.2 ms / 77.1 ms |
 | Cost | $0 (deterministic planner, no LLM key) |
-| Wall clock | 1.4 s |
+| Wall clock | 2.3 s |
 
 These are local-loopback numbers with the deterministic planner, not hosted-service latency. No LLM key was available in the build environment; the optional LLM planner path is implemented but not included in these metrics.
 
 Unit/integration tests:
 
 ```bash
-python -m pytest -q     # 37 passed
-python scripts/verify_live.py   # 36 live checks against the hosted URL
+python -m pytest -q     # 43 passed
+python scripts/verify_live.py   # 42 live checks against the hosted URL
 ```
 
 They cover auth isolation, the eval-token contract, diet/allergen/closed/budget guards, ETA, confirmation invalidation and revalidation, lifecycle/cancel, injection sanitization, MCP tool schemas and auth binding, preference memory, Hinglish ordering and SSE tool tracing. `scripts/verify_live.py` checks every external surface of a deployed instance — health, web UI, REST, real MCP client, and Genie SSE preview-then-confirm (`--base` overrides the URL for local testing).
@@ -223,6 +226,7 @@ ARCHITECTURE.md
 | Profile editor in web UI (name, diet, city, address, allergens, budget) | Complete |
 | Per-user cart history panel + `/api/cart/history` + Reorder | Complete |
 | Rate us + feedback on every delivered order (`/api/orders/{id}/feedback`) | Complete |
+| Refer & earn pop-up: 2 completed referrals → 20% discount + history (`/api/referrals`) | Complete |
 | Bonus: Hinglish + voice in/out | Complete |
 | Bonus: group-size ordering ("for N people", "party of N", Hinglish "N logon ke liye") | Complete |
 | Bonus: split-bill group orders, time/weather suggestions | Not implemented |

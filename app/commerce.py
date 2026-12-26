@@ -433,6 +433,7 @@ def preview_order(user: dict[str, Any]) -> dict[str, Any]:
     err = validate_cart(user)
     if err:
         return err
+    sync_referrals()
     cart = view_cart(user)
     items = [
         {
@@ -442,15 +443,20 @@ def preview_order(user: dict[str, Any]) -> dict[str, Any]:
         }
         for i in cart["items"]
     ]
+    reward = _available_reward(user["id"])
+    discount = int(cart["total"] * int(reward["percent"])) // 100 if reward else 0
+    total = cart["total"] - discount
+    reward_id = reward["id"] if reward else None
     confirmation_id = "CF_" + secrets.token_urlsafe(12)
     created = time.time()
     with db.transaction() as conn:
         conn.execute(
             """INSERT INTO confirmations
-               (id,user_id,cart_hash,total,created_at,expires_at,used_at)
-               VALUES (?,?,?,?,?,?,NULL)""",
+               (id,user_id,cart_hash,total,discount,reward_id,created_at,expires_at,used_at)
+               VALUES (?,?,?,?,?,?,?,?,NULL)""",
             (
-                confirmation_id, user["id"], cart_fingerprint(items), cart["total"],
+                confirmation_id, user["id"], cart_fingerprint(items), total,
+                discount, reward_id,
                 datetime.fromtimestamp(created, timezone.utc).isoformat(timespec="seconds"),
                 datetime.fromtimestamp(created + CONFIRMATION_TTL_SECONDS, timezone.utc).isoformat(timespec="seconds"),
             ),
@@ -460,7 +466,11 @@ def preview_order(user: dict[str, Any]) -> dict[str, Any]:
         "ok": True,
         "confirmation_id": confirmation_id,
         "items": items,
-        "total": cart["total"],
+        "subtotal": cart["total"],
+        "discount": discount,
+        "discount_percent": int(reward["percent"]) if reward else 0,
+        "reward_id": reward_id,
+        "total": total,
         "address": user["address"],
         "estimated_delivery_minutes": eta,
         "expires_in_seconds": CONFIRMATION_TTL_SECONDS,
@@ -490,22 +500,33 @@ def place_order(user: dict[str, Any], confirmation_id: str) -> dict[str, Any]:
         }
         for i in cart["items"]
     ]
-    if cart_fingerprint(items) != conf["cart_hash"] or cart["total"] != conf["total"]:
+    discount = int(conf["discount"] or 0)
+    reward_id = conf["reward_id"]
+    if cart_fingerprint(items) != conf["cart_hash"] or cart["total"] - discount != conf["total"]:
         return violation("CART_CHANGED", "The cart changed after preview. Preview it again before placing.")
+    if reward_id:
+        reward = db.q1("SELECT * FROM referral_rewards WHERE id=? AND user_id=?", (reward_id, user["id"]))
+        if not reward or reward["status"] != "AVAILABLE":
+            return violation("REWARD_UNAVAILABLE", "The referral discount is no longer available. Preview the order again.")
     order_id = "O_" + secrets.token_hex(6)
     created = db.now()
     with db.transaction() as conn:
         conn.execute(
             """INSERT INTO orders
-               (id,user_id,restaurant_id,items,total,status,address,confirmation_id,created_at)
-               VALUES (?,?,?,?,?,?,?,?,?)""",
+               (id,user_id,restaurant_id,items,total,discount,status,address,confirmation_id,created_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?)""",
             (
                 order_id, user["id"], items[0]["restaurant_id"], json.dumps(items),
-                cart["total"], "PLACED", user["address"], confirmation_id, created,
+                conf["total"], discount, "PLACED", user["address"], confirmation_id, created,
             ),
         )
         conn.execute("INSERT INTO order_events (order_id,status,at) VALUES (?,?,?)", (order_id, "PLACED", created))
         conn.execute("UPDATE confirmations SET used_at=? WHERE id=?", (created, confirmation_id))
+        if reward_id:
+            conn.execute(
+                "UPDATE referral_rewards SET status='USED', used_order_id=? WHERE id=?",
+                (order_id, reward_id),
+            )
         conn.execute("DELETE FROM cart_items WHERE user_id=?", (user["id"],))
     return track_order(user, order_id)
 
@@ -618,3 +639,88 @@ def submit_feedback(
             (order_id, user["id"], int(rating), text, stamp),
         )
     return {"ok": True, "order": _order_dict(row)}
+
+
+# --------------------------- refer & earn ----------------------------
+
+def _available_reward(user_id: str) -> Any:
+    return db.q1(
+        """SELECT * FROM referral_rewards
+           WHERE user_id=? AND status='AVAILABLE' ORDER BY created_at, id LIMIT 1""",
+        (user_id,),
+    )
+
+
+def sync_referrals() -> None:
+    """Mark referrals successful on the referee's first delivered order and grant 20% rewards."""
+    advance_orders()
+    for row in db.q("SELECT id, referred_id FROM referrals WHERE completed_at IS NULL"):
+        first = db.q1(
+            """SELECT id FROM orders WHERE user_id=? AND status='DELIVERED'
+               ORDER BY created_at, id LIMIT 1""",
+            (row["referred_id"],),
+        )
+        if first:
+            db.ex(
+                "UPDATE referrals SET completed_at=?, first_order_id=? WHERE id=?",
+                (db.now(), first["id"], row["id"]),
+            )
+    for row in db.q("""SELECT referrer_id, COUNT(*) AS n FROM referrals
+                       WHERE completed_at IS NOT NULL GROUP BY referrer_id"""):
+        earned = int(row["n"]) // 2
+        granted = int(db.q1("SELECT COUNT(*) AS n FROM referral_rewards WHERE user_id=?",
+                            (row["referrer_id"],))["n"])
+        for milestone in range(granted + 1, earned + 1):
+            db.ex(
+                """INSERT INTO referral_rewards (id,user_id,milestone,percent,status,created_at)
+                   VALUES (?,?,?,20,'AVAILABLE',?)""",
+                ("RW_" + secrets.token_hex(6), row["referrer_id"], milestone * 2, db.now()),
+            )
+
+
+def referral_summary(user: dict[str, Any]) -> dict[str, Any]:
+    """Per-user referral code, progress, 20% discount vouchers and referral history."""
+    sync_referrals()
+    uid = user["id"]
+    rewards = db.q(
+        """SELECT id,milestone,percent,status,created_at,used_order_id
+           FROM referral_rewards WHERE user_id=? ORDER BY created_at DESC""",
+        (uid,),
+    )
+    history = db.q(
+        """SELECT rf.code, rf.created_at, rf.completed_at, rf.first_order_id,
+                  u.name AS friend_name
+           FROM referrals rf JOIN users u ON u.id=rf.referred_id
+           WHERE rf.referrer_id=? ORDER BY rf.created_at DESC""",
+        (uid,),
+    )
+    successful = sum(1 for h in history if h["completed_at"])
+    code = user["referral_code"]
+    return {
+        "ok": True,
+        "referral_code": code,
+        "share_link": f"/?ref={code}",
+        "referred_count": len(history),
+        "successful_referrals": successful,
+        "next_reward_in": 2 - (successful % 2),
+        "available_discounts": sum(1 for r in rewards if r["status"] == "AVAILABLE"),
+        "rewards": [dict(r) for r in rewards],
+        "history": [dict(h) for h in history],
+    }
+
+
+def apply_referral_code(user: dict[str, Any], code: str) -> dict[str, Any]:
+    """Attach a referrer to this account (once, cannot self-refer)."""
+    code = str(code or "").strip().upper()
+    if not code:
+        return violation("INVALID_REFERRAL_CODE", "Enter a referral code.")
+    if db.q1("SELECT 1 FROM referrals WHERE referred_id=?", (user["id"],)):
+        return violation("ALREADY_REFERRED", "You have already applied a referral code.")
+    referrer = db.q1("SELECT id FROM users WHERE upper(referral_code)=?", (code,))
+    if not referrer or referrer["id"] == user["id"]:
+        return violation("INVALID_REFERRAL_CODE", "That referral code was not found.")
+    db.ex(
+        "INSERT INTO referrals (referrer_id,referred_id,code,created_at) VALUES (?,?,?,?)",
+        (referrer["id"], user["id"], code, db.now()),
+    )
+    return {"ok": True, "message": f"Referral code {code} applied. You are now a referred friend."}

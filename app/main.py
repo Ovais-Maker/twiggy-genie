@@ -17,7 +17,7 @@ from .config import CITY_CENTERS, DIETS, WEB
 from .mcp_server import create_mcp_server
 from .models import (
     CartItemRequest, ChatRequest, EvalTokenRequest, FeedbackRequest, LoginRequest,
-    PlaceOrderRequest, ProfileUpdate, QuantityRequest, SignupRequest,
+    PlaceOrderRequest, ProfileUpdate, QuantityRequest, ReferralApplyRequest, SignupRequest,
 )
 
 mcp = create_mcp_server()
@@ -85,11 +85,15 @@ def eval_token(body: EvalTokenRequest) -> dict[str, str]:
     city = str(profile.get("city", body.city))
     budget = int(profile.get("budget", body.budget))
     address = profile.get("address", body.address) or f"{city} city centre"
-    user, token = db.create_user(
-        email=None, name="Eval User", password=None, diet=diet,
-        allergens=[str(a) for a in allergens], city=city, address=address, budget=budget,
-        lat=profile.get("lat"), lng=profile.get("lng"),
-    )
+    try:
+        user, token = db.create_user(
+            email=None, name="Eval User", password=None, diet=diet,
+            allergens=[str(a) for a in allergens], city=city, address=address, budget=budget,
+            lat=profile.get("lat"), lng=profile.get("lng"),
+            referral_code=body.referral_code,
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
     return {"token": token}
 
 
@@ -102,7 +106,10 @@ def signup(body: SignupRequest) -> dict[str, Any]:
             email=body.email.lower(), password=body.password, name=body.name,
             diet=body.diet, allergens=body.allergens, city=body.city,
             address=body.address, budget=body.budget, lat=body.lat, lng=body.lng,
+            referral_code=body.referral_code,
         )
+    except ValueError as exc:
+        raise HTTPException(400, "Invalid referral code") from exc
     except Exception as exc:
         if "UNIQUE" in str(exc).upper():
             raise HTTPException(409, "That email is already registered") from exc
@@ -299,6 +306,18 @@ def cancel(order_id: str, user: dict[str, Any] = Depends(require_http_user)) -> 
 @app.post("/api/orders/{order_id}/feedback")
 def feedback(order_id: str, body: FeedbackRequest, user: dict[str, Any] = Depends(require_http_user)) -> dict[str, Any]:
     return commerce.submit_feedback(user, order_id, body.rating, body.feedback)
+
+
+# --------------------------- refer & earn ----------------------------
+
+@app.get("/api/referrals")
+def referrals(user: dict[str, Any] = Depends(require_http_user)) -> dict[str, Any]:
+    return commerce.referral_summary(user)
+
+
+@app.post("/api/referrals/apply")
+def apply_referral(body: ReferralApplyRequest, user: dict[str, Any] = Depends(require_http_user)) -> dict[str, Any]:
+    return commerce.apply_referral_code(user, body.code)
 
 
 # ------------------------------- Genie -------------------------------

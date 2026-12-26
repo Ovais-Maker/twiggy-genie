@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS users (
     lat REAL NOT NULL,
     lng REAL NOT NULL,
     budget INTEGER NOT NULL DEFAULT 500,
+    referral_code TEXT UNIQUE,
     created_at TEXT NOT NULL
 );
 
@@ -87,6 +88,8 @@ CREATE TABLE IF NOT EXISTS confirmations (
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     cart_hash TEXT NOT NULL,
     total INTEGER NOT NULL,
+    discount INTEGER NOT NULL DEFAULT 0,
+    reward_id TEXT,
     created_at TEXT NOT NULL,
     expires_at TEXT NOT NULL,
     used_at TEXT
@@ -106,7 +109,8 @@ CREATE TABLE IF NOT EXISTS orders (
     preparing_at TEXT,
     out_for_delivery_at TEXT,
     delivered_at TEXT,
-    cancelled_at TEXT
+    cancelled_at TEXT,
+    discount INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_order_user ON orders(user_id, created_at DESC);
 
@@ -125,11 +129,59 @@ CREATE TABLE IF NOT EXISTS order_feedback (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_feedback_user ON order_feedback(user_id);
+
+CREATE TABLE IF NOT EXISTS referrals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    referrer_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    referred_id TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+    code TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    completed_at TEXT,
+    first_order_id TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_referrals_referrer ON referrals(referrer_id, completed_at);
+
+CREATE TABLE IF NOT EXISTS referral_rewards (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    milestone INTEGER NOT NULL,
+    percent INTEGER NOT NULL DEFAULT 20,
+    status TEXT NOT NULL DEFAULT 'AVAILABLE',
+    created_at TEXT NOT NULL,
+    used_order_id TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_rewards_user ON referral_rewards(user_id, status);
 """
 
 
 def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def new_referral_code(conn: sqlite3.Connection | None = None) -> str:
+    target = conn or connect()
+    for _ in range(20):
+        code = "TG_" + secrets.token_hex(4).upper()
+        if not target.execute("SELECT 1 FROM users WHERE referral_code=?", (code,)).fetchone():
+            return code
+    raise RuntimeError("could not allocate a unique referral code")
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Add columns introduced after the initial schema to existing databases."""
+    def ensure(table: str, column: str, ddl: str) -> None:
+        cols = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
+        if column not in cols:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {ddl}")
+
+    # SQLite forbids ADD COLUMN ... UNIQUE, so enforce uniqueness with an index.
+    ensure("users", "referral_code", "referral_code TEXT")
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_referral_code ON users(referral_code)")
+    ensure("confirmations", "discount", "discount INTEGER NOT NULL DEFAULT 0")
+    ensure("confirmations", "reward_id", "reward_id TEXT")
+    ensure("orders", "discount", "discount INTEGER NOT NULL DEFAULT 0")
+    for row in conn.execute("SELECT id FROM users WHERE referral_code IS NULL").fetchall():
+        conn.execute("UPDATE users SET referral_code=? WHERE id=?", (new_referral_code(conn), row["id"]))
 
 
 def connect() -> sqlite3.Connection:
@@ -140,6 +192,7 @@ def connect() -> sqlite3.Connection:
             _conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=30)
             _conn.row_factory = sqlite3.Row
             _conn.executescript(SCHEMA)
+            _migrate(_conn)
             seed_catalogue(_conn)
         return _conn
 
@@ -253,6 +306,7 @@ def public_user(user: dict[str, Any]) -> dict[str, Any]:
         "lat": user["lat"],
         "lng": user["lng"],
         "budget": user["budget"],
+        "referral_code": user["referral_code"],
     }
 
 
@@ -268,26 +322,40 @@ def create_user(
     budget: int = 500,
     lat: float | None = None,
     lng: float | None = None,
+    referral_code: str | None = None,
 ) -> tuple[dict[str, Any], str]:
     token = new_token()
     salt = secrets.token_hex(16)
     pwd_hash = hash_password(password, salt) if password else None
     default_lat, default_lng = CITY_CENTERS.get(city, (CITY_CENTERS["Bengaluru"]))
     uid = "U_" + secrets.token_hex(8)
+    code = (referral_code or "").strip().upper() or None
     with transaction() as conn:
+        referrer = None
+        if code:
+            referrer = conn.execute("SELECT id FROM users WHERE upper(referral_code)=?", (code,)).fetchone()
+            if not referrer:
+                raise ValueError("INVALID_REFERRAL_CODE")
+        own_code = new_referral_code(conn)
         conn.execute(
             """INSERT INTO users
                (id,email,name,password_hash,password_salt,token_hash,diet,allergens,
-                city,address,lat,lng,budget,created_at)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                city,address,lat,lng,budget,referral_code,created_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 uid, email, name, pwd_hash, salt if password else None, token_hash(token),
                 diet, json.dumps(allergens), city, address or f"{city} city centre",
                 lat if lat is not None else default_lat,
                 lng if lng is not None else default_lng,
-                budget, now(),
+                budget, own_code, now(),
             ),
         )
+        if referrer:
+            conn.execute(
+                """INSERT INTO referrals (referrer_id,referred_id,code,created_at)
+                   VALUES (?,?,?,?)""",
+                (referrer["id"], uid, code, now()),
+            )
     user = user_by_id(uid)
     assert user is not None
     return user, token

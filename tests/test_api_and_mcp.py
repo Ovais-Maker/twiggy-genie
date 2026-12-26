@@ -154,6 +154,106 @@ def test_order_feedback_after_delivery(client, make_user):
     assert client.get("/api/cart/history", headers=bh).json()["orders"] == []
 
 
+def _deliver_first_order(client, headers):
+    assert client.post("/api/cart/items", headers=headers, json={"dish_id": "D0003"}).status_code == 200
+    preview = client.post("/api/orders/preview", headers=headers).json()
+    assert preview["ok"]
+    order_id = client.post("/api/orders", headers=headers,
+                           json={"confirmation_id": preview["confirmation_id"]}).json()["order"]["id"]
+    old = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat(timespec="seconds")
+    db.ex("UPDATE orders SET created_at=? WHERE id=?", (old, order_id))
+    return client.get(f"/api/orders/{order_id}", headers=headers).json()["order"]
+
+
+def test_refer_and_earn_discount_and_history(client, make_user):
+    _, ref_token = make_user()
+    rh = {"Authorization": f"Bearer {ref_token}"}
+    code = client.get("/api/profile", headers=rh).json()["profile"]["referral_code"]
+    assert code.startswith("TG_")
+    assert client.get("/api/referrals").status_code == 401
+    assert client.post("/api/referrals/apply", headers=rh, json={"code": code}).json()["code"] == "INVALID_REFERRAL_CODE"
+    assert client.post("/api/auth/signup", json={
+        "email": "bad-ref@example.com", "password": "secret123", "referral_code": "TG_NOPE",
+    }).status_code == 400
+
+    # First referred friend: pending until their first order is delivered.
+    _, t1 = make_user(referral_code=code)
+    summary = client.get("/api/referrals", headers=rh).json()
+    assert (summary["referred_count"], summary["successful_referrals"], summary["available_discounts"]) == (1, 0, 0)
+    assert summary["next_reward_in"] == 2
+    order1 = _deliver_first_order(client, {"Authorization": f"Bearer {t1}"})
+    summary = client.get("/api/referrals", headers=rh).json()
+    assert (summary["successful_referrals"], summary["available_discounts"]) == (1, 0)
+    assert summary["history"][0]["completed_at"] and summary["history"][0]["first_order_id"] == order1["id"]
+
+    # Second completed referral unlocks one 20% discount voucher.
+    _, t2 = make_user(referral_code=code)
+    assert client.get("/api/referrals", headers=rh).json()["successful_referrals"] == 1
+    _deliver_first_order(client, {"Authorization": f"Bearer {t2}"})
+    summary = client.get("/api/referrals", headers=rh).json()
+    assert (summary["successful_referrals"], summary["available_discounts"]) == (2, 1)
+    reward = summary["rewards"][0]
+    assert (reward["percent"], reward["status"]) == (20, "AVAILABLE")
+
+    # Referrer's next order automatically uses the 20% voucher.
+    assert client.post("/api/cart/items", headers=rh, json={"dish_id": "D0003"}).status_code == 200
+    preview = client.post("/api/orders/preview", headers=rh).json()
+    assert (preview["subtotal"], preview["discount"], preview["total"]) == (343, 68, 275)
+    assert preview["reward_id"] == reward["id"]
+    placed = client.post("/api/orders", headers=rh,
+                         json={"confirmation_id": preview["confirmation_id"]}).json()["order"]
+    assert (placed["total"], placed["discount"]) == (275, 68)
+    summary = client.get("/api/referrals", headers=rh).json()
+    assert summary["available_discounts"] == 0
+    assert summary["rewards"][0]["status"] == "USED"
+    assert summary["rewards"][0]["used_order_id"] == placed["id"]
+
+    # Every further pair of completed referrals earns another 20% voucher.
+    for _ in range(2):
+        _, tk = make_user(referral_code=code)
+        _deliver_first_order(client, {"Authorization": f"Bearer {tk}"})
+    summary = client.get("/api/referrals", headers=rh).json()
+    assert (summary["successful_referrals"], summary["available_discounts"]) == (4, 1)
+
+
+def test_legacy_db_migration(tmp_path):
+    """Existing DBs created before referrals must migrate without ADD COLUMN UNIQUE."""
+    import sqlite3
+
+    from app import db
+
+    legacy = tmp_path / "legacy.db"
+    conn = sqlite3.connect(legacy)
+    conn.row_factory = sqlite3.Row
+    conn.executescript("""
+        CREATE TABLE users (
+            id TEXT PRIMARY KEY, email TEXT, name TEXT, password_hash TEXT,
+            password_salt TEXT, token_hash TEXT, diet TEXT, allergens TEXT,
+            city TEXT, address TEXT, lat REAL, lng REAL, budget INTEGER, created_at TEXT
+        );
+        CREATE TABLE confirmations (
+            id TEXT PRIMARY KEY, user_id TEXT, cart_hash TEXT, total INTEGER,
+            created_at TEXT, expires_at TEXT, used_at TEXT
+        );
+        CREATE TABLE orders (
+            id TEXT PRIMARY KEY, user_id TEXT, restaurant_id TEXT, items TEXT,
+            total INTEGER, status TEXT, address TEXT, confirmation_id TEXT, created_at TEXT,
+            accepted_at TEXT, preparing_at TEXT, out_for_delivery_at TEXT,
+            delivered_at TEXT, cancelled_at TEXT
+        );
+        INSERT INTO users (id,created_at) VALUES ('U_old','2026-01-01T00:00:00+00:00');
+    """)
+    conn.commit()
+    db._migrate(conn)
+    db._migrate(conn)  # idempotent
+    row = conn.execute("SELECT referral_code FROM users WHERE id='U_old'").fetchone()
+    assert str(row[0]).startswith("TG_")
+    assert "discount" in {r["name"] for r in conn.execute("PRAGMA table_info(confirmations)")}
+    assert "reward_id" in {r["name"] for r in conn.execute("PRAGMA table_info(confirmations)")}
+    assert "discount" in {r["name"] for r in conn.execute("PRAGMA table_info(orders)")}
+    conn.close()
+
+
 def test_mcp_auth_middleware(client, make_user):
     assert client.post("/mcp", json={}).status_code in (400, 401)
     _, token = make_user()

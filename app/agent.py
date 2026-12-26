@@ -369,7 +369,8 @@ class Genie:
         if name in ("view_cart", "add_to_cart", "remove_from_cart", "set_cart_quantity", "clear_cart"):
             return f"cart total ₹{data.get('total', 0)} ({data.get('item_count', 0)} items)"
         if name == "preview_order":
-            return f"confirmation {data.get('confirmation_id')} for ₹{data.get('total', 0)}"
+            discount = f" (saved ₹{data['discount']})" if data.get("discount") else ""
+            return f"confirmation {data.get('confirmation_id')} for ₹{data.get('total', 0)}{discount}"
         if name in ("place_order", "track_order", "cancel_order"):
             order = data.get("order", {})
             return f"order {order.get('id', '?')} is {order.get('status', '?')}"
@@ -675,6 +676,7 @@ class Genie:
         text = (
             f"{prefix}\n\n🛒 Cart preview — {preview['items'][0]['restaurant_name']}\n"
             + "\n".join(lines)
+            + (f"\n🎁 Refer & Earn discount: −₹{preview['discount']} ({preview['discount_percent']}% off)" if preview.get("discount") else "")
             + f"\nTotal: ₹{preview['total']} · ETA ~{eta} min · {safety}.\n"
             + f"Confirmation `{preview['confirmation_id']}` (valid 10 min).\n"
             + "Reply **yes** to place the order."

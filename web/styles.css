@@ -106,6 +106,21 @@ dialog input, dialog select { width: 100%; margin-bottom: 10px; }
 .history .feedback-input, .order .feedback-input { width: 100%; margin-bottom: 6px; font-size: 12px; padding: 6px 8px; }
 .rate-msg { margin-top: 4px; font-size: 11px; color: var(--accent2); }
 .rate-msg.err { color: #f85149; }
+.refer-teaser { margin-top: 8px; width: 100%; }
+#referDialog { max-width: 520px; }
+#referDialog h3 { margin: 14px 0 6px; font-size: 13px; }
+.refer-code-row { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; }
+.refer-code-row code { flex: 1; padding: 9px 12px; border: 1px dashed var(--line); border-radius: 8px; font-size: 16px; letter-spacing: 1px; background: var(--bg); }
+.refer-share { font-size: 11px; word-break: break-all; }
+.refer-progress { margin-top: 12px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); font-size: 12px; }
+.refer-progress b { color: var(--accent2); }
+.refer-list { max-height: 140px; overflow-y: auto; font-size: 12px; }
+.refer-entry { padding: 6px 0; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; }
+.refer-entry .pill { align-self: flex-start; }
+.refer-apply { display: flex; gap: 8px; }
+.refer-apply input { flex: 1; }
+#applyReferMsg { margin-top: 6px; font-size: 12px; color: var(--accent2); }
+#applyReferMsg.err { color: #f85149; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: #484f58; }
 .dot.live { background: var(--green); box-shadow: 0 0 0 4px #3fb95022; }
 dialog { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 20px; width: 360px; }
